@@ -1,0 +1,75 @@
+name: Release
+
+# Cada vez que llega a main una versión nueva en manifest.json, se crea la
+# etiqueta vX.Y.Z y se publica la versión en GitHub con sus notas del
+# CHANGELOG. HACS muestra las versiones publicadas y permite instalar
+# cualquiera, también una anterior para volver atrás.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: ¿Versión nueva?
+        id: v
+        run: |
+          V=$(python3 -c "import json;print(json.load(open('custom_components/smart_condens/manifest.json'))['version'])")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+            echo "La versión v$V ya está publicada."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            grep -q "^## \[$V\]" CHANGELOG.md || { echo "Falta el apartado [$V] en CHANGELOG.md"; exit 1; }
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v7
+        if: steps.v.outputs.new == 'true'
+        with:
+          python-version: "3.14"
+      - name: Tests antes de publicar
+        if: steps.v.outputs.new == 'true'
+        run: |
+          pip install -r requirements_test.txt
+          pytest -q
+      - name: Notas de la versión
+        if: steps.v.outputs.new == 'true'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          v = os.environ["VERSION"]
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(rf"^## \[{re.escape(v)}\].*?$(.*?)(?=^## \[|\Z)", text, re.S | re.M)
+          body = (m.group(1).strip() if m else "")
+          body += "\n\n---\nSmart Condens · creado por [manu8613](https://github.com/manu8613)"
+          open("NOTES.md", "w", encoding="utf-8").write(body)
+          PY
+      - name: ZIP de la integración
+        if: steps.v.outputs.new == 'true'
+        run: cd custom_components/smart_condens && zip -r ../../smart_condens.zip . -x "*__pycache__/*"
+      - name: Publicar
+        if: steps.v.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: >-
+          gh release create "v$VERSION" smart_condens.zip
+          --target "$GITHUB_SHA"
+          --title "Smart Condens v$VERSION"
+          --notes-file NOTES.md
+          --latest
