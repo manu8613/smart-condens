@@ -1,5 +1,11 @@
 # Cambios
 
+## [0.5.0] - 2026-12-01
+
+- Vista «Desfase»: ajuste de las válvulas Tado y Zigbee con la sonda de cada estancia, con modos Observar (inicial), Automático y Apagado, e interruptor por estancia.
+- Límites de cambio, valor seguro si falla la sonda y vuelta al valor original al salir de Automático.
+- Desfase medio de cada válvula con el radiador frío y caliente.
+
 ## [0.4.1] - 2026-12-01
 
 - Corregido: los marcadores sin dato (por ejemplo «Rendimiento ahora» sin calefacción) mostraban «La entidad no es numérica»; ahora dicen que no hay dato.

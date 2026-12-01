@@ -3,7 +3,8 @@
   "name": "Smart Condens",
   "after_dependencies": [
     "lovelace",
-    "mqtt"
+    "mqtt",
+    "tado"
   ],
   "codeowners": [
     "@manu8613"
@@ -18,5 +19,5 @@
   "issue_tracker": "https://github.com/manu8613/smart-condens/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.4.1"
+  "version": "0.5.0"
 }

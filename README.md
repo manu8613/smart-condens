@@ -7,6 +7,7 @@ Integración de Home Assistant para ver si la temperatura de ida de una caldera 
 - **Hoy:** consejo (subir, mantener o bajar), ida y retorno, temperatura exterior y estado de cada estancia: temperatura, válvula, desfase entre válvula y sonda, calor estimado del radiador.
 - **Condensación:** si condensa ahora, cuánto tiempo en 24 h, rendimiento estimado, gráficas y comparativa por temperatura de ida.
 - **Ondas:** gráficas de ida, retorno, calle y de cada estancia.
+- **Desfase:** corrige solo (si lo activas) lo que marca cada válvula para que coincida con la sonda de la estancia.
 - **Gas:** kWh por grado-día antes y después de un cambio, coste diario y cuánto sube o baja. Con [Gas TUR](https://github.com/manu8613/gas-tur), sus precios y costes.
 - **Ajustar caldera** (opcional): tope de ida (d.71) y potencia de la bomba (d.14) por ebusd, siempre con confirmación.
 
@@ -55,6 +56,35 @@ El rendimiento es **teórico**, sobre poder calorífico superior: gas natural co
 Para afinar la ida: cámbiala en la caldera, anótala en «Ida fijada», espera 3 días y, si todas las estancias llegan, baja 3 °C. La comparativa agrupa por esa anotación los últimos 60 días. «Mejor ida probada» es la de mayor rendimiento con al menos 6 horas de quemador y no más de un 10 % de muestras horarias de estancias pidiendo calor y quedándose 0,5 °C cortas. Con menos ida el quemador necesita más horas, y la calle cambia el resultado: compara días parecidos.
 
 Opcional: en **Configurar** se pueden añadir la consigna de ida que pide el termostato (en ebusd, `SetMode flowtempdesired`) y la que aplica la caldera (`FlowTempDesired`) para verlas en la misma gráfica.
+
+## Desfase de las válvulas
+
+Una válvula mide pegada al radiador y marca más que la estancia, sobre todo con el radiador caliente: puede cerrar antes de tiempo. En la vista **Desfase** se elige el modo:
+
+| Modo | Qué hace |
+|---|---|
+| Observar (inicial) | Muestra lo que cambiaría. No escribe nada |
+| Automático | Ajusta cada válvula para que marque lo mismo que su sonda |
+| Apagado | No escribe nada |
+
+**Válvulas admitidas**
+
+- **Tado** (integración oficial): se ajusta su offset con `tado.set_climate_temperature_offset`.
+- **Zigbee** u otras con una entidad `number` de calibración (`local_temperature_calibration`) en el mismo dispositivo. Si sale «Válvula sin ajuste» y la entidad está en «desconocido», escribe un 0 una vez.
+- La estancia necesita una **sonda propia**: la temperatura de la misma válvula no sirve.
+
+**Cómo ajusta**
+
+- Cada 5 minutos mira; cambia como mucho cada 20 (10 si la válvula está decidiendo al revés o la diferencia es de 2,5 °C o más).
+- Pasos de 1 °C como máximo (2 si es urgente), nunca más allá de ±5 °C, y no toca diferencias de 0,4 °C o menos (o menores que el paso de la válvula).
+- Como mucho 30 cambios por válvula y día. Con Tado, cada cambio gasta peticiones de su API: hace falta Auto-Assist o AI Assist; con el límite sin suscripción no es viable.
+- Sin dato de la sonda no corrige. Si lleva media hora perdida, pone un valor seguro: el desfase medio en frío o, si aún no lo conoce, el original. Se da por perdida cuando su dispositivo no informa de nada en 3 horas o aparece no disponible.
+- Si una válvula no reacciona a los cambios, la deja ese día y recupera su valor. «En el tope» continuo también indica que conviene revisarla.
+- En Tado, el ajuste va a la **primera válvula** de la zona. Si la zona mide con otra, no tendrá efecto.
+
+**Volver atrás:** al salir de Automático, excluir una estancia, borrarla, desactivar o eliminar la integración, cada válvula recupera el valor que tenía. Al **apagar o reiniciar** Home Assistant se queda el último ajuste; si va a estar parado mucho tiempo, pasa antes a «Observar». En verano, usa «Apagado».
+
+El «Desfase medio» frío y caliente se aprende solo y sirve de referencia. La lógica se ha probado con simulaciones y válvulas simuladas; empieza observando.
 
 ## Qué esperar
 

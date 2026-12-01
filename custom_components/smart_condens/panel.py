@@ -15,6 +15,7 @@ HOUSE_KEYS = {
     "condensing_limit": "sensor",
     "best_flow": "sensor",
     "gas_saving": "sensor",
+    "offset_mode": "select",
     "boiler_flow_max": "sensor",
     "boiler_pump": "sensor",
     "boiler_pending": "sensor",
@@ -39,6 +40,7 @@ ROOM_KEYS = (
     "cooling_rate",
     "inertia",
 )
+PROBE_ROOM_KEYS = {"adjust": "sensor", "bias": "sensor", "offset_auto": "switch"}
 
 
 GAS_TUR_ROWS = (
@@ -310,6 +312,85 @@ def _condensing_view(
             2,
         ),
     ]
+
+
+def _offset_view(house: dict[str, str], rooms: list[dict[str, Any]]) -> list:
+    mode = house["offset_mode"]
+    blocks, switches, history = "", [], []
+    for room in rooms:
+        name, extra = room["name"], room.get("offset_ids")
+        if not extra:
+            blocks += (
+                f"**{name}** · sin sonda propia\\\nLa válvula se queda como está.\n\n"
+            )
+            continue
+        adjust = extra["adjust"]
+
+        def attr(key: str, entity: str = adjust) -> str:
+            return (
+                f"{{% set v = state_attr('{entity}','{key}') %}}"
+                "{{ '—' if v is none else v }}"
+            )
+
+        blocks += (
+            f"**{name}** · **{_show(adjust)}**\\\n"
+            f"Sonda {_show(room['ids']['temperature'])} · válvula "
+            f"{{{{ state_attr('{room['ids']['advice']}','valve_temperature') "
+            "or '—' }} °C\\\n"
+            f"Aplicado {attr('applied')} · propuesto {attr('proposed')}\\\n"
+            f"Desfase medio: frío {attr('bias_cold')} · caliente "
+            f"{attr('bias_hot')}\n\n"
+        )
+        switches.append({"entity": extra["offset_auto"], "name": name})
+        history.append({"entity": extra["bias"], "name": name})
+    help_text = (
+        f"{{% set m = states('{mode}') %}}"
+        "{% if m == 'auto' %}**Automático.** Corrige cada 10-20 minutos para que "
+        "cada válvula marque lo mismo que su sonda. Como mucho ±5 °C."
+        "{% elif m == 'observe' %}**Observando.** Calcula y muestra lo que haría; "
+        "no escribe nada.{% else %}**Apagado.** No escribe nada.{% endif %}\n\n"
+        "Al salir de Automático, cada válvula recupera el valor que tenía."
+    )
+    sections = [
+        _section(
+            "Ajuste del desfase",
+            "mdi:thermometer-auto",
+            [
+                _full(
+                    {"type": "entities", "entities": [{"entity": mode, "name": "Modo"}]}
+                ),
+                _markdown(help_text),
+                *(
+                    [
+                        _full(
+                            {
+                                "type": "entities",
+                                "title": "Estancias incluidas",
+                                "show_header_toggle": False,
+                                "entities": switches,
+                            }
+                        )
+                    ]
+                    if switches
+                    else []
+                ),
+            ],
+        ),
+        _section(
+            "Válvulas ahora",
+            "mdi:radiator",
+            [_markdown(blocks or "Añade tus estancias.")],
+        ),
+    ]
+    if history:
+        sections.append(
+            _section(
+                "Desfase natural",
+                "mdi:chart-line",
+                [_history("Válvula − sonda sin ajuste · 48 h", history, 48)],
+            )
+        )
+    return sections
 
 
 def build_panel(
@@ -638,6 +719,12 @@ def build_panel(
             ),
             view("Ondas", "ondas", "mdi:chart-bell-curve", graphs),
             view("Gas", "gas", "mdi:meter-gas", gas_view),
+            view(
+                "Desfase",
+                "desfase",
+                "mdi:thermometer-auto",
+                _offset_view(house, rooms),
+            ),
             view("Ajustar caldera", "caldera", "mdi:tune-vertical", boiler),
         ]
     }

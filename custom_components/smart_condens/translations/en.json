@@ -202,6 +202,12 @@
       },
       "best_flow": {
         "name": "Best flow temperature tried"
+      },
+      "adjust": {
+        "name": "Offset correction"
+      },
+      "bias": {
+        "name": "Natural offset"
       }
     },
     "number": {
@@ -215,6 +221,14 @@
     "select": {
       "new_pump": {
         "name": "New pump setting"
+      },
+      "offset_mode": {
+        "name": "Offset correction mode",
+        "state": {
+          "off": "Off",
+          "observe": "Observe",
+          "auto": "Automatic"
+        }
       }
     },
     "button": {
@@ -235,6 +249,11 @@
       },
       "cancel_change": {
         "name": "Cancel change"
+      }
+    },
+    "switch": {
+      "offset_auto": {
+        "name": "Correct offset"
       }
     }
   }

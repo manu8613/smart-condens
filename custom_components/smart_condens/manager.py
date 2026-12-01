@@ -33,6 +33,7 @@ from homeassistant.util import dt as dt_util
 from . import calc, gastur
 from . import const as c
 from .boiler import Boiler
+from .offsets import Offsets
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -105,6 +106,7 @@ class Manager:
             bool(self.cfg.get(c.CONF_ALLOW_WRITE)),
             self.async_notify,
         )
+        self.offsets = Offsets(self)
 
     # --- storage and listeners -------------------------------------------------
     async def async_load(self) -> None:
@@ -117,6 +119,7 @@ class Manager:
         self.trials = data.get("trials", {})
         self.flow_set = data.get("flow_set", c.DEFAULT_FLOW_SET)
         self.boiler.log = data.get("boiler_log", [])
+        self.offsets.load(data.get("offsets", {}))
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -125,6 +128,7 @@ class Manager:
             "trials": self.trials,
             "flow_set": self.flow_set,
             "boiler_log": self.boiler.log,
+            "offsets": self.offsets.as_dict(),
         }
 
     async def async_save(self) -> None:
@@ -388,6 +392,9 @@ class Manager:
             )
         self.async_notify()
         self.async_schedule_save()
+        self.entry.async_create_task(
+            self.hass, self.offsets.async_step(), "smart_condens_offsets"
+        )
 
     async def _prices_changed(self, _event: Any) -> None:
         await self.async_update_gas()

@@ -202,6 +202,12 @@
       },
       "best_flow": {
         "name": "Mejor ida probada"
+      },
+      "adjust": {
+        "name": "Ajuste del desfase"
+      },
+      "bias": {
+        "name": "Desfase natural"
       }
     },
     "number": {
@@ -215,6 +221,14 @@
     "select": {
       "new_pump": {
         "name": "Nueva potencia de bomba"
+      },
+      "offset_mode": {
+        "name": "Ajuste de desfase",
+        "state": {
+          "off": "Apagado",
+          "observe": "Observar",
+          "auto": "Automático"
+        }
       }
     },
     "button": {
@@ -235,6 +249,11 @@
       },
       "cancel_change": {
         "name": "Cancelar cambio"
+      }
+    },
+    "switch": {
+      "offset_auto": {
+        "name": "Ajustar desfase"
       }
     }
   }

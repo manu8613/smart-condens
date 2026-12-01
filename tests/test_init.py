@@ -211,6 +211,7 @@ async def test_dashboard_only_refers_to_real_entities(hass):
         "condensacion",
         "ondas",
         "gas",
+        "desfase",
         "caldera",
     ]
     assert "smart-condens" in hass.data["lovelace"].dashboards
@@ -234,7 +235,7 @@ async def test_dashboard_only_refers_to_real_entities(hass):
                 walk(value)
         elif (
             isinstance(node, str)
-            and node.split(".")[0] in ("sensor", "button", "number", "select")
+            and node.split(".")[0] in ("sensor", "button", "number", "select", "switch")
             and "." in node
             and " " not in node
             and node != "button.press"
