@@ -184,6 +184,9 @@ def house_suggestions(hass: HomeAssistant) -> dict[str, Any]:
                 if s.has("temperatura retorno", "retorno caldera", "boiler return")
             ]
         ),
+        # What the room thermostat asks over eBUS, and what the boiler aims for.
+        c.CONF_FLOW_REQUESTED: _ebusd(sensors, "setmodeflowtempdesired"),
+        c.CONF_FLOW_APPLIED: _ebusd(sensors, "flowtempdesired", "flowtempdesiredtemp"),
         c.CONF_BURNER_HEATING: _only(
             [b for b in burners if b.has("calefaccion", "heating")]
         ),

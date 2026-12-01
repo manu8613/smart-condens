@@ -49,6 +49,8 @@ def main_schema() -> vol.Schema:
             vol.Optional(c.CONF_BURNER_HEATING): _entity("binary_sensor"),
             vol.Optional(c.CONF_BURNER_DHW): _entity("binary_sensor"),
             vol.Optional(c.CONF_STARTS): _entity("sensor"),
+            vol.Optional(c.CONF_FLOW_REQUESTED): _entity("sensor"),
+            vol.Optional(c.CONF_FLOW_APPLIED): _entity("sensor"),
             vol.Optional(c.CONF_GAS): _entity("sensor"),
             vol.Optional(c.CONF_GAS_TUR, default=True): selector.BooleanSelector(),
             vol.Optional(c.CONF_PRICE, default=0): _number(0, 1, "any", "€/kWh"),
@@ -196,9 +198,14 @@ class SmartCondensOptionsFlow(OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None and not (errors := _errors(user_input)):
             return self.async_create_entry(data=user_input)
-        current = user_input or dict(
-            self.config_entry.options or self.config_entry.data
-        )
+        current = user_input
+        if current is None:
+            current = dict(self.config_entry.options or self.config_entry.data)
+            # Fields added in later versions are proposed too, for review.
+            found = detect.house_suggestions(self.hass)
+            for key in (c.CONF_FLOW_REQUESTED, c.CONF_FLOW_APPLIED):
+                if key not in current and key in found:
+                    current[key] = found[key]
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(main_schema(), current),

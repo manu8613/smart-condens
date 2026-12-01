@@ -1,5 +1,12 @@
 # Cambios
 
+## [0.4.0] - 2026-12-01
+
+- Vista «Condensación»: marcador en directo, tiempo condensando, rendimiento estimado y gráficas.
+- Comparativa por temperatura de ida anotada y «Mejor ida probada».
+- Sensores opcionales: consigna que pide el termostato y la que aplica la caldera.
+- El consejo propone bajar la ida desde un retorno medio de 45 °C (antes, por encima de 50).
+
 ## [0.3.0] - 2026-11-27
 
 - Integración con Gas TUR: precios con impuestos e historial, término fijo en el coste diario, contador en m³ y costes en el panel.

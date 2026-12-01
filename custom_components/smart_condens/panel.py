@@ -8,6 +8,12 @@ HOUSE_KEYS = {
     "recommendation": "sensor",
     "return_average": "sensor",
     "delta": "sensor",
+    "condensing_now": "sensor",
+    "condensing_share": "sensor",
+    "efficiency_now": "sensor",
+    "efficiency_average": "sensor",
+    "condensing_limit": "sensor",
+    "best_flow": "sensor",
     "gas_saving": "sensor",
     "boiler_flow_max": "sensor",
     "boiler_pump": "sensor",
@@ -82,13 +88,15 @@ def _statistics(title: str, entities: list, stat: str, chart: str = "bar") -> di
     )
 
 
-def _gauge(entity: str, name: str, segments: list) -> dict[str, Any]:
+def _gauge(
+    entity: str, name: str, segments: list, low: float = 20, high: float = 75
+) -> dict[str, Any]:
     return {
         "type": "gauge",
         "entity": entity,
         "name": name,
-        "min": 20,
-        "max": 75,
+        "min": low,
+        "max": high,
         "needle": True,
         "segments": segments,
         "grid_options": {"columns": 6},
@@ -123,6 +131,163 @@ def _show(entity: str) -> str:
     )
 
 
+RETURN_SEGMENTS = [
+    {"from": 20, "color": "#4caf50"},
+    {"from": 45, "color": "#ff9800"},
+    {"from": 50, "color": "#f44336"},
+]
+
+
+def _condensing_view(
+    house: dict[str, str],
+    sources: dict[str, str | None],
+    series: dict[str, str],
+) -> list[dict[str, Any]]:
+    flow, ret = sources.get("flow"), sources.get("return")
+    asked, applied = sources.get("flow_requested"), sources.get("flow_applied")
+    best = house["best_flow"]
+    limit = house["condensing_limit"]
+
+    markers: list[dict[str, Any]] = [
+        _full(
+            {
+                "type": "tile",
+                "entity": house["condensing_now"],
+                "name": "Condensación ahora",
+                "icon": "mdi:water-percent",
+            }
+        ),
+        _gauge(ret, "Retorno °C (bien < 45)", RETURN_SEGMENTS),
+        _gauge(
+            house["condensing_share"],
+            "Condensando 24 h",
+            [
+                {"from": 0, "color": "#f44336"},
+                {"from": 50, "color": "#ff9800"},
+                {"from": 80, "color": "#4caf50"},
+            ],
+            0,
+            100,
+        ),
+    ]
+    for key, name in (
+        ("efficiency_now", "Rendimiento ahora"),
+        ("efficiency_average", "Rendimiento 24 h"),
+    ):
+        markers.append(
+            _gauge(
+                house[key],
+                name,
+                [
+                    {"from": 85, "color": "#f44336"},
+                    {"from": 88.5, "color": "#ff9800"},
+                    {"from": 89.8, "color": "#4caf50"},
+                ],
+                85,
+                96,
+            )
+        )
+    if asked or applied:
+        rows = [
+            {"entity": entity, "name": name}
+            for entity, name in (
+                (asked, "El termostato pide ida a"),
+                (applied, "La caldera aplica"),
+                (flow, "Ida real"),
+            )
+            if entity
+        ]
+        markers.append(_full({"type": "entities", "entities": rows}))
+
+    graphs = [
+        _history(
+            "Retorno y límite · 24 h",
+            [
+                {"entity": flow, "name": "Ida"},
+                {"entity": ret, "name": "Retorno"},
+                {"entity": limit, "name": "Límite para condensar"},
+            ],
+        )
+    ]
+    if asked or applied:
+        orders = [
+            {"entity": entity, "name": name}
+            for entity, name in (
+                (asked, "Pide el termostato"),
+                (applied, "Aplica la caldera"),
+                (flow, "Ida real"),
+            )
+            if entity
+        ]
+        graphs.append(_history("Ida pedida y real · 24 h", orders))
+    graphs += [
+        _statistics(
+            "Tiempo de calefacción condensando (%)", [series["condensing"]], "mean"
+        ),
+        _statistics(
+            "Rendimiento estimado en calefacción (%)",
+            [series["efficiency"]],
+            "mean",
+            "line",
+        ),
+    ]
+
+    compare = (
+        f"{{% for r in state_attr('{best}','trials') or [] %}}"
+        "**Ida {{ r.flow }} °C** · {{ r.hours }} h de quemador en "
+        "{{ r.days }} d\\\n"
+        "Retorno {{ r['return'] }} °C · condensa {{ r.share | round }} % · "
+        "rendimiento {{ r.efficiency }} %\\\n"
+        "Calle {{ r.outdoor if r.outdoor is not none else '—' }} °C · estancias "
+        "sin llegar {{ (r.unmet | round | string) + ' %' if r.unmet is not none "
+        "else '—' }}\n\n"
+        "{% else %}Aún no hay horas de quemador anotadas.{% endfor %}"
+    )
+    verdict = (
+        f"{{% if is_number(states('{best}')) %}}"
+        f"## Mejor probada: {{{{ states('{best}') | int }}}} °C\n"
+        "Es la de mayor rendimiento entre las que mantuvieron la casa caliente."
+        "{% else %}## Aún sin ganadora\nHacen falta 6 h de quemador con una ida "
+        "y que no más del 10 % de las peticiones se queden cortas.{% endif %}"
+    )
+    steps = (
+        "1. Cambia la ida en la caldera y **anótala** aquí abajo.\n"
+        "2. Espera 3 días sin tocar nada más.\n"
+        "3. Si todas las estancias llegan, baja 3 °C. Si alguna no llega, sube 3.\n"
+        "4. Compara días de frío parecido: la calle cambia el resultado.\n\n"
+        "_El rendimiento es una estimación a partir del retorno (sobre poder "
+        "calorífico superior, como se factura el gas), no una medición de humos._"
+    )
+    return [
+        _section("Marcadores", "mdi:speedometer", markers),
+        _section("Gráficas", "mdi:chart-line", graphs, 2),
+        _section(
+            "Ajustar la ida",
+            "mdi:thermometer-check",
+            [
+                _markdown(
+                    f"## {_show(house['recommendation'])}\n"
+                    f"{{{{ state_attr('{house['recommendation']}','reason') }}}}"
+                ),
+                _full(
+                    {
+                        "type": "tile",
+                        "entity": house["flow_set"],
+                        "name": "Ida fijada (anotación)",
+                    }
+                ),
+                _markdown(steps),
+            ],
+        ),
+        _section(
+            "Comparar temperaturas de ida",
+            "mdi:scale-balance",
+            [_markdown(verdict), _markdown(compare)],
+            2,
+        ),
+    ]
+
+
 def build_panel(
     house: dict[str, str],
     rooms: list[dict[str, Any]],
@@ -133,7 +298,8 @@ def build_panel(
 ) -> dict[str, Any]:
     """house: our entity ids. rooms: name, climate, sensor and ids.
 
-    sources: the user's flow/return/outdoor/gas entities. series: statistic ids.
+    sources: the user's flow/return/outdoor/gas entities and, if known, the flow
+    temperature asked and applied. series: statistic ids.
     gas_tur: Gas TUR entities by key, empty when its prices are not used.
     """
     flow, ret = sources.get("flow"), sources.get("return")
@@ -190,15 +356,7 @@ def build_panel(
                         {"from": 65, "color": "#f44336"},
                     ],
                 ),
-                _gauge(
-                    ret,
-                    "Retorno (condensa < 54)",
-                    [
-                        {"from": 20, "color": "#4caf50"},
-                        {"from": 50, "color": "#ff9800"},
-                        {"from": 54, "color": "#f44336"},
-                    ],
-                ),
+                _gauge(ret, "Retorno (bien < 45)", RETURN_SEGMENTS),
                 _full(
                     {
                         "type": "entities",
@@ -448,6 +606,12 @@ def build_panel(
     return {
         "views": [
             view("Hoy", "hoy", "mdi:lightbulb-on", today),
+            view(
+                "Condensación",
+                "condensacion",
+                "mdi:water-percent",
+                _condensing_view(house, sources, series),
+            ),
             view("Ondas", "ondas", "mdi:chart-bell-curve", graphs),
             view("Gas", "gas", "mdi:meter-gas", gas_view),
             view("Ajustar caldera", "caldera", "mdi:tune-vertical", boiler),

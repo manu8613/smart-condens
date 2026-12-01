@@ -11,6 +11,8 @@
           "burner_heating": "Burner on for heating",
           "burner_dhw": "Burner on for hot water",
           "starts_last_hour": "Starts in the last hour",
+          "flow_requested_sensor": "Flow temperature the thermostat asks for (optional, SetMode)",
+          "flow_applied_sensor": "Flow temperature the boiler aims for (optional)",
           "gas_sensor": "Cumulative gas meter (kWh, or m3 with Gas TUR)",
           "use_gas_tur": "Use Gas TUR prices when it is installed",
           "gas_price": "Manual gas price with taxes (without Gas TUR)",
@@ -63,6 +65,8 @@
           "burner_heating": "Burner on for heating",
           "burner_dhw": "Burner on for hot water",
           "starts_last_hour": "Starts in the last hour",
+          "flow_requested_sensor": "Flow temperature the thermostat asks for (optional, SetMode)",
+          "flow_applied_sensor": "Flow temperature the boiler aims for (optional)",
           "gas_sensor": "Cumulative gas meter (kWh, or m3 with Gas TUR)",
           "use_gas_tur": "Use Gas TUR prices when it is installed",
           "gas_price": "Manual gas price with taxes (without Gas TUR)",
@@ -174,6 +178,30 @@
       },
       "inertia": {
         "name": "Thermal inertia"
+      },
+      "condensing_now": {
+        "name": "Condensing now",
+        "state": {
+          "good": "Condensing well",
+          "some": "Condensing a little",
+          "none": "Not condensing",
+          "off": "Not heating"
+        }
+      },
+      "condensing_share": {
+        "name": "Time condensing 24 h"
+      },
+      "efficiency_now": {
+        "name": "Estimated efficiency now"
+      },
+      "efficiency_average": {
+        "name": "Estimated efficiency 24 h"
+      },
+      "condensing_limit": {
+        "name": "Highest return that condenses"
+      },
+      "best_flow": {
+        "name": "Best flow temperature tried"
       }
     },
     "number": {

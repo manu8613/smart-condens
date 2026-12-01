@@ -11,6 +11,8 @@
           "burner_heating": "Quemador en calefacción",
           "burner_dhw": "Quemador en agua caliente",
           "starts_last_hour": "Arranques en la última hora",
+          "flow_requested_sensor": "Consigna de ida que pide el termostato (opcional, SetMode)",
+          "flow_applied_sensor": "Consigna de ida que aplica la caldera (opcional)",
           "gas_sensor": "Contador de gas acumulado (kWh, o m³ con Gas TUR)",
           "use_gas_tur": "Usar los precios de Gas TUR si está instalado",
           "gas_price": "Precio manual del gas con impuestos (sin Gas TUR)",
@@ -63,6 +65,8 @@
           "burner_heating": "Quemador en calefacción",
           "burner_dhw": "Quemador en agua caliente",
           "starts_last_hour": "Arranques en la última hora",
+          "flow_requested_sensor": "Consigna de ida que pide el termostato (opcional, SetMode)",
+          "flow_applied_sensor": "Consigna de ida que aplica la caldera (opcional)",
           "gas_sensor": "Contador de gas acumulado (kWh, o m³ con Gas TUR)",
           "use_gas_tur": "Usar los precios de Gas TUR si está instalado",
           "gas_price": "Precio manual del gas con impuestos (sin Gas TUR)",
@@ -174,6 +178,30 @@
       },
       "inertia": {
         "name": "Inercia térmica"
+      },
+      "condensing_now": {
+        "name": "Condensación ahora",
+        "state": {
+          "good": "Condensa bien",
+          "some": "Condensa poco",
+          "none": "No condensa",
+          "off": "Quemador sin calefacción"
+        }
+      },
+      "condensing_share": {
+        "name": "Tiempo condensando 24 h"
+      },
+      "efficiency_now": {
+        "name": "Rendimiento estimado ahora"
+      },
+      "efficiency_average": {
+        "name": "Rendimiento estimado 24 h"
+      },
+      "condensing_limit": {
+        "name": "Retorno máximo para condensar"
+      },
+      "best_flow": {
+        "name": "Mejor ida probada"
       }
     },
     "number": {

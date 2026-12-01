@@ -5,6 +5,7 @@ Integración de Home Assistant para ver si la temperatura de ida de una caldera 
 ## Qué muestra
 
 - **Hoy:** consejo (subir, mantener o bajar), ida y retorno, temperatura exterior y estado de cada estancia: temperatura, válvula, desfase entre válvula y sonda, calor estimado del radiador.
+- **Condensación:** si condensa ahora, cuánto tiempo en 24 h, rendimiento estimado, gráficas y comparativa por temperatura de ida.
 - **Ondas:** gráficas de ida, retorno, calle y de cada estancia.
 - **Gas:** kWh por grado-día antes y después de un cambio, coste diario y cuánto sube o baja. Con [Gas TUR](https://github.com/manu8613/gas-tur), sus precios y costes.
 - **Ajustar caldera** (opcional): tope de ida (d.71) y potencia de la bomba (d.14) por ebusd, siempre con confirmación.
@@ -38,6 +39,23 @@ Si [Gas TUR](https://github.com/manu8613/gas-tur) está instalado, no hace falta
 
 Si Gas TUR no da precios, no se calculan euros: no se cambia en silencio por el precio manual. Para usar el manual, desactiva «Usar los precios de Gas TUR» en **Configurar**. Si instalas Gas TUR después, recarga Smart Condens.
 
+## Condensación y temperatura de ida
+
+La caldera condensa cuando el retorno está lo bastante frío. Smart Condens lo toma cada 5 minutos, solo con el quemador en calefacción:
+
+| Retorno | Marcador | Rendimiento estimado |
+|---|---|---|
+| 30 °C | Condensa bien | 94,9 % |
+| 40 °C | Condensa bien | 91,9 % |
+| 45 °C | Condensa poco | 89,8 % |
+| 50 °C o más | No condensa | 87,1 % o menos |
+
+El rendimiento es **teórico**, sobre poder calorífico superior: gas natural con un 25 % de exceso de aire, humos 5 °C por encima del retorno y 1 % de pérdidas por la carcasa. Sirve para comparar ajustes; no sustituye a un análisis de humos.
+
+Para afinar la ida: cámbiala en la caldera, anótala en «Ida fijada», espera 3 días y, si todas las estancias llegan, baja 3 °C. La comparativa agrupa por esa anotación los últimos 60 días. «Mejor ida probada» es la de mayor rendimiento con al menos 6 horas de quemador y no más de un 10 % de muestras horarias de estancias pidiendo calor y quedándose 0,5 °C cortas. Con menos ida el quemador necesita más horas, y la calle cambia el resultado: compara días parecidos.
+
+Opcional: en **Configurar** se pueden añadir la consigna de ida que pide el termostato (en ebusd, `SetMode flowtempdesired`) y la que aplica la caldera (`FlowTempDesired`) para verlas en la misma gráfica.
+
 ## Qué esperar
 
 | Dato | Cuándo aparece |
@@ -45,6 +63,8 @@ Si Gas TUR no da precios, no se calculan euros: no se cambia en silencio por el 
 | Estado de las válvulas | Al momento («Abierta, esperando» la primera hora) |
 | Subida y bajada en °C/h | Tras dos muestras horarias |
 | Consejo de ida | Tras 12 horas, y 3 días después de un cambio |
+| Condensación ahora | Al momento |
+| Comparativa de temperaturas de ida | Con la primera hora de quemador; ganadora a partir de 6 |
 | Inercia térmica | Tras 6 horas de enfriamiento |
 | Gas antes y después | Con 3 días fríos en cada periodo; fiable a partir de 14 |
 

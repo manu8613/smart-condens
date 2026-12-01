@@ -24,6 +24,7 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
 )
 
+from custom_components.smart_condens import calc
 from custom_components.smart_condens import const as c
 from custom_components.smart_condens.dashboard import panel_path
 from custom_components.smart_condens.manager import statistic_id
@@ -112,11 +113,106 @@ async def test_entities_use_room_sensor_or_valve(hass):
     assert manager.state
 
 
+async def test_condensing_markers_and_trials(hass, freezer):
+    freezer.move_to("2026-11-20 08:00:00+00:00")
+    entry = make_entry(
+        **{
+            c.CONF_FLOW_REQUESTED: "sensor.asked",
+            c.CONF_FLOW_APPLIED: "sensor.applied",
+        }
+    )
+    hass.states.async_set("sensor.asked", "75")
+    hass.states.async_set("sensor.applied", "60")
+    manager = await _setup(hass, entry)
+
+    def get(key):
+        return hass.states.get(_entity(hass, entry, "sensor", key))
+
+    assert get("condensing_now").state == "none"  # return 50
+    assert get("condensing_limit").state == "50.0"
+    assert get("best_flow").state == "unknown"
+    hass.states.async_set("sensor.return", "40")
+    await hass.async_block_till_done()
+    assert get("condensing_now").state == "good"
+    assert get("efficiency_now").state == str(calc.efficiency(40))
+
+    manager.async_sample()  # one room asks and is not short of heat
+    for _ in range(80):
+        manager._five_minutes(None)
+        freezer.tick(timedelta(minutes=5))
+    manager._hourly(None)
+    await hass.async_block_till_done()
+    assert get("condensing_share").state == "100.0"
+    assert get("efficiency_average").state == str(calc.efficiency(40))
+    row = get("best_flow").attributes["trials"][0]
+    assert (row["flow"], row["return"], row["outdoor"]) == (60, 40.0, 8.0)
+
+    # Hot water and a stopped burner are not counted.
+    hass.states.async_set("binary_sensor.dhw", "on")
+    await hass.async_block_till_done()
+    assert get("condensing_now").state == "off"
+    assert get("efficiency_now").state == "unknown"
+    samples = len(manager.returns)
+    manager._five_minutes(None)
+    assert len(manager.returns) == samples
+
+    await async_wait_recording_done(hass)
+    series = statistic_id(entry, "condensing")
+    stats = await get_instance(hass).async_add_executor_job(
+        statistics_during_period,
+        hass,
+        dt_util.utcnow() - timedelta(days=3),
+        None,
+        {series},
+        "day",
+        None,
+        {"mean"},
+    )
+    assert stats[series][-1]["mean"] == 100.0
+
+    # Totals survive a restart and old days are dropped.
+    manager.trials["2026-01-01|70"] = {"n": 1, "ret": 50, "eff": 87, "cond": 0}
+    manager._five_minutes(None)
+    assert "2026-01-01|70" not in manager.trials
+    await manager.async_save()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.trials == manager.trials
+
+    panel = await hass.async_add_executor_job(load_yaml_dict, str(panel_path(hass)))
+    view = str(panel["views"][1])
+    for text in ("sensor.asked", "sensor.applied", series, "Mejor probada"):
+        assert text in view
+
+
+async def test_options_propose_the_new_ebusd_sensors(hass):
+    for key in ("setmode_flowtempdesired", "flowtempdesired"):
+        hass.states.async_set(f"sensor.boiler_ebusd_bai_{key}", "55")
+    entry = make_entry()
+    await _setup(hass, entry)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    suggested = {
+        str(key): key.description.get("suggested_value")
+        for key in result["data_schema"].schema
+        if key.description
+    }
+    assert suggested[c.CONF_FLOW_REQUESTED] == (
+        "sensor.boiler_ebusd_bai_setmode_flowtempdesired"
+    )
+    assert suggested[c.CONF_FLOW_APPLIED] == "sensor.boiler_ebusd_bai_flowtempdesired"
+
+
 async def test_dashboard_only_refers_to_real_entities(hass):
     entry = make_entry()
     await _setup(hass, entry)
     panel = await hass.async_add_executor_job(load_yaml_dict, str(panel_path(hass)))
-    assert [v["path"] for v in panel["views"]] == ["hoy", "ondas", "gas", "caldera"]
+    assert [v["path"] for v in panel["views"]] == [
+        "hoy",
+        "condensacion",
+        "ondas",
+        "gas",
+        "caldera",
+    ]
     assert "smart-condens" in hass.data["lovelace"].dashboards
 
     own = {

@@ -66,6 +66,43 @@ HOUSE: tuple[Description, ...] = (
         state_class=MEASUREMENT,
     ),
     Description(
+        key="condensing_now",
+        value=lambda m: m.condensing_now,
+        device_class=SensorDeviceClass.ENUM,
+        options=["good", "some", "none", "off"],
+    ),
+    Description(
+        key="condensing_share",
+        value=lambda m: calc.condensing_share(m.recent_returns),
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=MEASUREMENT,
+    ),
+    Description(
+        key="efficiency_now",
+        value=lambda m: m.efficiency_now,
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=MEASUREMENT,
+    ),
+    Description(
+        key="efficiency_average",
+        value=lambda m: m.efficiency_average,
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=MEASUREMENT,
+    ),
+    Description(
+        key="condensing_limit",
+        value=lambda m: calc.NO_CONDENSING,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=CELSIUS,
+    ),
+    Description(
+        key="best_flow",
+        value=lambda m: calc.best_trial(calc.flow_trials(m.trials)),
+        extra=lambda m: {"trials": calc.flow_trials(m.trials)},
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=CELSIUS,
+    ),
+    Description(
         key="delta",
         value=_delta,
         native_unit_of_measurement=CELSIUS,

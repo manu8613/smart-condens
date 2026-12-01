@@ -43,6 +43,10 @@ EXTERNAL_SERIES = {
     "diff": ("Gas: más (+) o menos (−) que antes", "EUR"),
     "heat": ("Gas de calefacción por día", "kWh"),
 }
+CONDENSING_SERIES = {
+    "efficiency": "Rendimiento estimado en calefacción",
+    "condensing": "Tiempo de calefacción condensando",
+}
 
 
 def settings(entry: ConfigEntry) -> dict[str, Any]:
@@ -87,6 +91,7 @@ class Manager:
         }
         self.state: dict[str, calc.RoomState] = {}
         self.returns: list[list[float]] = []
+        self.trials: dict[str, dict[str, float]] = {}
         self.flow_set = c.DEFAULT_FLOW_SET
         self.gas: dict[str, Any] = {}
         self._listeners: list[Callable[[], None]] = []
@@ -109,6 +114,7 @@ class Manager:
             sid: calc.RoomState.from_dict(saved.get(sid)) for sid in self.rooms
         }
         self.returns = data.get("returns", [])
+        self.trials = data.get("trials", {})
         self.flow_set = data.get("flow_set", c.DEFAULT_FLOW_SET)
         self.boiler.log = data.get("boiler_log", [])
 
@@ -116,6 +122,7 @@ class Manager:
         return {
             "rooms": {sid: s.as_dict() for sid, s in self.state.items()},
             "returns": self.returns,
+            "trials": self.trials,
             "flow_set": self.flow_set,
             "boiler_log": self.boiler.log,
         }
@@ -270,11 +277,48 @@ class Manager:
             advice=calc.room_advice(state, temp, target, demand, valve_temp),
         )
 
+    # --- condensing --------------------------------------------------------------
+    @property
+    def heating_now(self) -> bool:
+        if self.cfg.get(c.CONF_BURNER_HEATING):
+            heating = self.is_on(c.CONF_BURNER_HEATING)
+        else:
+            flow = self.value(c.CONF_FLOW)
+            heating = flow is not None and flow >= 30
+        return heating and not self.is_on(c.CONF_BURNER_DHW)
+
+    @property
+    def condensing_now(self) -> str | None:
+        if not self.heating_now:
+            return "off"
+        ret = self.value(c.CONF_RETURN)
+        return None if ret is None else calc.condensing_level(ret)
+
+    @property
+    def efficiency_now(self) -> float | None:
+        ret = self.value(c.CONF_RETURN)
+        return calc.efficiency(ret) if self.heating_now and ret is not None else None
+
+    @property
+    def recent_returns(self) -> list[float]:
+        """Return temperatures with the burner heating in the last 24 hours."""
+        limit = dt_util.utcnow().timestamp() - 86400
+        return [v for ts, v in self.returns if ts >= limit]
+
     @property
     def return_average(self) -> float | None:
-        limit = dt_util.utcnow().timestamp() - 86400
-        values = [v for ts, v in self.returns if ts >= limit]
+        values = self.recent_returns
         return round(sum(values) / len(values), 1) if values else None
+
+    @property
+    def efficiency_average(self) -> float | None:
+        values = [calc.efficiency(v) for v in self.recent_returns]
+        return round(sum(values) / len(values), 1) if values else None
+
+    def _bucket(self) -> dict[str, float]:
+        """Today's totals for the flow temperature noted now."""
+        key = f"{dt_util.now().date().isoformat()}|{round(self.flow_set)}"
+        return self.trials.setdefault(key, {})
 
     @property
     def change_date(self) -> date | None:
@@ -309,7 +353,11 @@ class Manager:
         outdoor = self.value(c.CONF_OUTDOOR)
         for sid, room in self.rooms.items():
             temp, _, target, demand, _ = self._readings(room)
-            calc.sample_room(self.state[sid], now, temp, target, demand, outdoor)
+            state = self.state[sid]
+            if calc.sample_room(state, now, temp, target, demand, outdoor) and demand:
+                bucket = self._bucket()
+                bucket["asked"] = bucket.get("asked", 0) + 1
+                bucket["unmet"] = bucket.get("unmet", 0) + state.history[-1]
 
     @callback
     def _changed(self, _event: Any) -> None:
@@ -319,22 +367,25 @@ class Manager:
     @callback
     def _hourly(self, _now: datetime) -> None:
         self.async_sample()
+        self._publish_condensing()
         self.async_notify()
         self.async_schedule_save()
 
     @callback
     def _five_minutes(self, _now: datetime) -> None:
         ret = self.value(c.CONF_RETURN)
-        if self.cfg.get(c.CONF_BURNER_HEATING):
-            heating = self.is_on(c.CONF_BURNER_HEATING)
-        else:
-            flow = self.value(c.CONF_FLOW)
-            heating = flow is not None and flow >= 30
-        heating = heating and not self.is_on(c.CONF_BURNER_DHW)
         now = dt_util.utcnow().timestamp()
         self.returns = [r for r in self.returns if r[0] >= now - 86400]
-        if heating and ret is not None:
+        first = dt_util.now().date() - timedelta(days=calc.TRIAL_DAYS)
+        self.trials = {k: v for k, v in self.trials.items() if k >= first.isoformat()}
+        if self.heating_now and ret is not None:
             self.returns.append([now, ret])
+            calc.add_heating(
+                self._bucket(),
+                ret,
+                self.value(c.CONF_FLOW),
+                self.value(c.CONF_OUTDOOR),
+            )
         self.async_notify()
         self.async_schedule_save()
 
@@ -347,6 +398,7 @@ class Manager:
     async def async_recalculate(self) -> None:
         self.async_track_demand()
         self.async_sample()
+        self._publish_condensing()
         await self.async_update_gas()
 
     # --- gas -------------------------------------------------------------------
@@ -497,4 +549,30 @@ class Manager:
                     unit_of_measurement=unit,
                 ),
                 points,
+            )
+
+    def _publish_condensing(self) -> None:
+        """Daily efficiency and condensing share, also as external statistics."""
+        days = calc.daily_condensing(self.trials)
+        if not days:
+            return
+        for index, (series, name) in enumerate(CONDENSING_SERIES.items()):
+            async_add_external_statistics(
+                self.hass,
+                StatisticMetaData(
+                    mean_type=StatisticMeanType.ARITHMETIC,
+                    has_sum=False,
+                    name=name,
+                    source=c.DOMAIN,
+                    statistic_id=statistic_id(self.entry, series),
+                    unit_class=None,
+                    unit_of_measurement="%",
+                ),
+                [
+                    StatisticData(
+                        start=dt_util.as_utc(dt_util.start_of_local_day(day)),
+                        mean=values[index],
+                    )
+                    for day, values in days.items()
+                ],
             )
