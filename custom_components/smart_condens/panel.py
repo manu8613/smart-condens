@@ -88,19 +88,42 @@ def _statistics(title: str, entities: list, stat: str, chart: str = "bar") -> di
     )
 
 
+NO_VALUE = ["unknown", "unavailable"]
+
+
 def _gauge(
-    entity: str, name: str, segments: list, low: float = 20, high: float = 75
-) -> dict[str, Any]:
-    return {
-        "type": "gauge",
-        "entity": entity,
-        "name": name,
-        "min": low,
-        "max": high,
-        "needle": True,
-        "segments": segments,
-        "grid_options": {"columns": 6},
-    }
+    entity: str,
+    name: str,
+    segments: list,
+    low: float = 20,
+    high: float = 75,
+    empty: str = "Sin dato ahora",
+) -> list[dict[str, Any]]:
+    """A gauge, plus the note shown in its place while there is no number.
+
+    A gauge card shows an error for a state that is not numeric.
+    """
+    return [
+        {
+            "type": "gauge",
+            "entity": entity,
+            "name": name,
+            "min": low,
+            "max": high,
+            "needle": True,
+            "segments": segments,
+            "grid_options": {"columns": 6},
+            "visibility": [
+                {"condition": "state", "entity": entity, "state_not": NO_VALUE}
+            ],
+        },
+        {
+            "type": "markdown",
+            "content": f"**{name}**\n\n{empty}",
+            "grid_options": {"columns": 6},
+            "visibility": [{"condition": "state", "entity": entity, "state": NO_VALUE}],
+        },
+    ]
 
 
 def _button(entity: str, name: str, icon: str, confirm: str | None = None) -> dict:
@@ -157,8 +180,8 @@ def _condensing_view(
                 "icon": "mdi:water-percent",
             }
         ),
-        _gauge(ret, "Retorno °C (bien < 45)", RETURN_SEGMENTS),
-        _gauge(
+        *_gauge(ret, "Retorno °C (bien < 45)", RETURN_SEGMENTS),
+        *_gauge(
             house["condensing_share"],
             "Condensando 24 h",
             [
@@ -170,11 +193,11 @@ def _condensing_view(
             100,
         ),
     ]
-    for key, name in (
-        ("efficiency_now", "Rendimiento ahora"),
-        ("efficiency_average", "Rendimiento 24 h"),
+    for key, name, empty in (
+        ("efficiency_now", "Rendimiento ahora", "Sin calefacción ahora"),
+        ("efficiency_average", "Rendimiento 24 h", "Sin datos en 24 h"),
     ):
-        markers.append(
+        markers.extend(
             _gauge(
                 house[key],
                 name,
@@ -185,6 +208,7 @@ def _condensing_view(
                 ],
                 85,
                 96,
+                empty,
             )
         )
     if asked or applied:
@@ -347,7 +371,7 @@ def build_panel(
             "Caldera y calle",
             "mdi:water-boiler",
             [
-                _gauge(
+                *_gauge(
                     flow,
                     "Ida",
                     [
@@ -356,7 +380,7 @@ def build_panel(
                         {"from": 65, "color": "#f44336"},
                     ],
                 ),
-                _gauge(ret, "Retorno (bien < 45)", RETURN_SEGMENTS),
+                *_gauge(ret, "Retorno (bien < 45)", RETURN_SEGMENTS),
                 _full(
                     {
                         "type": "entities",

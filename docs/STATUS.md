@@ -1,6 +1,6 @@
 # Estado
 
-**Versión:** 0.4.0 en `main`.
+**Versión:** 0.4.1, en PR (sin fusionar). La 0.4.0 está en `main`.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
@@ -20,4 +20,4 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 ## Pendiente
 - Primera lectura real con «Leer de la caldera» (sin escritura activada).
 - Valorar subir el mínimo de Home Assistant en `hacs.json`.
-- Comprobar que `release.yml` publica la v0.4.0 y que HACS la muestra.
+- Comprobar que `release.yml` publica la v0.4.1 y que HACS la muestra.

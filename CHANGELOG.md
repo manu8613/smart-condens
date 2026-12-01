@@ -1,5 +1,10 @@
 # Cambios
 
+## [0.4.1] - 2026-12-01
+
+- Corregido: los marcadores sin dato (por ejemplo «Rendimiento ahora» sin calefacción) mostraban «La entidad no es numérica»; ahora dicen que no hay dato.
+- Las versiones se publican en GitHub y HACS muestra su número.
+
 ## [0.4.0] - 2026-12-01
 
 - Vista «Condensación»: marcador en directo, tiempo condensando, rendimiento estimado y gráficas.
