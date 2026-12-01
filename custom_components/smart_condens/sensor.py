@@ -130,6 +130,21 @@ HOUSE: tuple[Description, ...] = (
     ),
 )
 
+# Only for rooms with a probe of their own configured.
+PROBE_ROOM: tuple[Description, ...] = (
+    Description(
+        key="adjust",
+        value=lambda m, r: m.offsets.status.get(r),
+        extra=lambda m, r: m.offsets.details(r),
+    ),
+    Description(
+        key="bias",
+        value=lambda m, r: m.offsets.bias(r),
+        native_unit_of_measurement=CELSIUS,
+        state_class=MEASUREMENT,
+    ),
+)
+
 # Room values receive the manager and the room id.
 ROOM: tuple[Description, ...] = (
     Description(
@@ -192,9 +207,10 @@ async def async_setup_entry(
 ) -> None:
     manager = entry.runtime_data
     async_add_entities(SmartCondensSensor(manager, d) for d in HOUSE)
-    for room in manager.rooms:
+    for room, data in manager.rooms.items():
+        wanted = ROOM + (PROBE_ROOM if data.get(c.CONF_TEMP) else ())
         async_add_entities(
-            [SmartCondensSensor(manager, d, room) for d in ROOM],
+            [SmartCondensSensor(manager, d, room) for d in wanted],
             config_subentry_id=room,
         )
 

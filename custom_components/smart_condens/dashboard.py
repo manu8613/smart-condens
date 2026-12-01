@@ -35,7 +35,7 @@ from .manager import (
     SmartCondensConfigEntry,
     statistic_id,
 )
-from .panel import HOUSE_KEYS, ROOM_KEYS, build_panel
+from .panel import HOUSE_KEYS, PROBE_ROOM_KEYS, ROOM_KEYS, build_panel
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +63,9 @@ def _build(hass: HomeAssistant, entry: SmartCondensConfigEntry) -> dict[str, Any
             "climate": room[CONF_CLIMATE],
             "sensor": room.get(CONF_TEMP),
             "ids": {k: lookup("sensor", sid, k) for k in ROOM_KEYS},
+            "offset_ids": {k: lookup(p, sid, k) for k, p in PROBE_ROOM_KEYS.items()}
+            if room.get(CONF_TEMP)
+            else None,
         }
         for sid, room in manager.rooms.items()
     ]

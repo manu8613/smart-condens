@@ -1,4 +1,4 @@
-"""Smart Condens: heating analysis per room, gas before/after and boiler settings."""
+"""Smart Condens: heating analysis per room, gas, boiler and valve offsets."""
 
 from __future__ import annotations
 
@@ -10,11 +10,13 @@ from homeassistant.helpers.storage import Store
 from .const import CONF_DASHBOARD, DOMAIN, STORAGE_VERSION
 from .dashboard import async_remove_dashboard, async_setup_dashboard
 from .manager import Manager, SmartCondensConfigEntry
+from .offsets import async_restore_stored
 
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
     Platform.NUMBER,
     Platform.SELECT,
+    Platform.SWITCH,
     Platform.BUTTON,
 ]
 
@@ -33,6 +35,7 @@ async def async_setup_entry(
         manager.async_track_demand()
         manager.async_sample()
         manager.async_notify()
+        await manager.offsets.async_step(tick=False)
         await manager.async_update_gas()
 
     entry.async_on_unload(async_at_started(hass, _started))
@@ -49,6 +52,8 @@ async def _async_reload(hass: HomeAssistant, entry: SmartCondensConfigEntry) -> 
 async def async_unload_entry(
     hass: HomeAssistant, entry: SmartCondensConfigEntry
 ) -> bool:
+    if entry.disabled_by is not None:
+        await entry.runtime_data.offsets.async_release()
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         entry.runtime_data.boiler.async_shutdown()
@@ -60,4 +65,7 @@ async def async_unload_entry(
 async def async_remove_entry(
     hass: HomeAssistant, entry: SmartCondensConfigEntry
 ) -> None:
-    await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_remove()
+    store: Store[dict] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
+    data = await store.async_load() or {}
+    await async_restore_stored(hass, data.get("offsets", {}))
+    await store.async_remove()
