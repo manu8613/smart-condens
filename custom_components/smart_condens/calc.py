@@ -4,10 +4,20 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
+from math import exp
 from typing import Any
+
+# Return temperature limits. Natural gas flue gas starts to condense at about 55 °C
+# and leaves the boiler a few degrees above the return water.
+FLUE_ABOVE_RETURN = 5.0
+NO_CONDENSING = 50.0
+GOOD_CONDENSING = 45.0
 
 HISTORY = 24
 MIN_COOL_SAMPLES = 6
+MIN_TRIAL_HOURS = 6
+MAX_UNMET = 10
+TRIAL_DAYS = 60
 
 NO_DATA = "Sin datos"
 
@@ -186,7 +196,7 @@ def recommendation(
         not any(sum(s.history) for s in rooms.values())
         and flow > 50
         and return_avg is not None
-        and return_avg > 50
+        and return_avg >= GOOD_CONDENSING
     ):
         what = f"Bajar a {max(flow - 3, 50)} °C"
         why = f"Todas llegan y el retorno medio es {return_avg:.1f} °C"
@@ -300,3 +310,124 @@ def previous_summer(today: date) -> tuple[date, date]:
     """First and one-past-last day of the latest complete July-August."""
     year = today.year if today.month >= 9 else today.year - 1
     return date(year, 7, 1), date(year, 8, 31) + timedelta(days=1)
+
+
+def efficiency(return_temp: float) -> float:
+    """Estimated efficiency (%, gross calorific value) from the return temperature.
+
+    Textbook combustion of methane with 25 % excess air and 10 °C intake: heat lost
+    with the dry flue gas and with the water that leaves as vapour, plus 1 % lost by
+    the casing. It is a guide to compare settings, not a flue gas measurement.
+    """
+    flue = min(max(return_temp, 0.0), 90.0) + FLUE_ABOVE_RETURN
+    saturation = 0.61094 * exp(17.625 * flue / (flue + 243.04))  # kPa (Magnus)
+    dry, water = 10.9, 2.0  # mol per mol of methane
+    vapour = water
+    if saturation < 101.3:
+        vapour = min(water, dry * saturation / (101.3 - saturation))
+    latent = vapour * 44.0  # kJ
+    sensible = (dry * 0.030 + vapour * 0.034) * (flue - 10)
+    return round(100 * (1 - (latent + sensible) / 890.4) - 1.0, 1)
+
+
+def condensing_level(return_temp: float) -> str:
+    if return_temp < GOOD_CONDENSING:
+        return "good"
+    return "some" if return_temp < NO_CONDENSING else "none"
+
+
+def condensing_share(returns: list[float]) -> float | None:
+    """Percentage of the heating samples cold enough to condense."""
+    if not returns:
+        return None
+    return round(100 * sum(r < NO_CONDENSING for r in returns) / len(returns), 1)
+
+
+def add_heating(
+    bucket: dict[str, float], ret: float, flow: float | None, outdoor: float | None
+) -> None:
+    """Add one five-minute sample with the burner heating to a day's totals."""
+    values = {"ret": ret, "eff": efficiency(ret), "cond": float(ret < NO_CONDENSING)}
+    for key, value in values.items():
+        bucket[key] = bucket.get(key, 0.0) + value
+    bucket["n"] = bucket.get("n", 0) + 1
+    for key, value in (("flow", flow), ("out", outdoor)):
+        if value is not None:
+            bucket[key] = bucket.get(key, 0.0) + value
+            bucket[f"{key}_n"] = bucket.get(f"{key}_n", 0) + 1
+
+
+def _totals(buckets: list[dict[str, float]]) -> dict[str, float]:
+    total: dict[str, float] = {}
+    for bucket in buckets:
+        for key, value in bucket.items():
+            total[key] = total.get(key, 0.0) + value
+    return total
+
+
+def _mean(total: dict[str, float], key: str, count: str, scale: float = 1.0):
+    if not total.get(count):
+        return None
+    return round(scale * total.get(key, 0.0) / total[count], 1)
+
+
+def flow_trials(trials: dict[str, dict[str, float]]) -> list[dict[str, Any]]:
+    """How each noted flow temperature has done. Keys are "YYYY-MM-DD|flow"."""
+    by_flow: dict[int, list[dict[str, float]]] = {}
+    days: dict[int, set[str]] = {}
+    for key, bucket in trials.items():
+        day, flow = key.split("|")
+        by_flow.setdefault(int(flow), []).append(bucket)
+        if bucket.get("n"):
+            days.setdefault(int(flow), set()).add(day)
+    rows = []
+    for flow in sorted(by_flow):
+        total = _totals(by_flow[flow])
+        if not total.get("n"):
+            continue
+        rows.append(
+            {
+                "flow": flow,
+                "days": len(days[flow]),
+                "hours": round(total["n"] / 12, 1),
+                "return": _mean(total, "ret", "n"),
+                "share": _mean(total, "cond", "n", 100),
+                "efficiency": _mean(total, "eff", "n"),
+                "flow_measured": _mean(total, "flow", "flow_n"),
+                "outdoor": _mean(total, "out", "out_n"),
+                "unmet": _mean(total, "unmet", "asked", 100),
+            }
+        )
+    return rows
+
+
+def best_trial(rows: list[dict[str, Any]]) -> int | None:
+    """Most efficient flow temperature with enough hours that kept the house warm."""
+    valid = [
+        r
+        for r in rows
+        if r["hours"] >= MIN_TRIAL_HOURS
+        and r["unmet"] is not None
+        and r["unmet"] <= MAX_UNMET
+    ]
+    if not valid:
+        return None
+    return min(valid, key=lambda r: (-r["efficiency"], r["flow"]))["flow"]
+
+
+def daily_condensing(
+    trials: dict[str, dict[str, float]],
+) -> dict[date, tuple[float, float]]:
+    """Per day: mean estimated efficiency and share of heating time condensing."""
+    by_day: dict[str, list[dict[str, float]]] = {}
+    for key, bucket in trials.items():
+        by_day.setdefault(key.split("|")[0], []).append(bucket)
+    result = {}
+    for day, buckets in sorted(by_day.items()):
+        total = _totals(buckets)
+        if total.get("n"):
+            result[date.fromisoformat(day)] = (
+                _mean(total, "eff", "n"),
+                _mean(total, "cond", "n", 100),
+            )
+    return result

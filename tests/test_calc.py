@@ -88,3 +88,53 @@ def test_summer_baseline():
     assert calc.dhw_baseline([3.0], 0) == (0.0, False)
     assert calc.previous_summer(date(2026, 11, 1))[0] == date(2026, 7, 1)
     assert calc.previous_summer(date(2026, 3, 1))[0] == date(2025, 7, 1)
+
+
+def test_efficiency_rises_only_when_condensing():
+    values = [calc.efficiency(t) for t in (30, 35, 40, 45, 50)]
+    assert values == sorted(values, reverse=True)
+    assert 94 < calc.efficiency(30) < 96
+    # Above the limit there is no latent heat left to recover.
+    assert 86 < calc.efficiency(60) < calc.efficiency(50) < 87.5
+    assert [calc.condensing_level(t) for t in (44.9, 45, 50)] == [
+        "good",
+        "some",
+        "none",
+    ]
+    assert calc.condensing_share([]) is None
+    assert calc.condensing_share([40, 49.9, 50, 60]) == 50.0
+
+
+def _day(samples, ret, asked=10, unmet=0):
+    bucket = {"asked": asked, "unmet": unmet}
+    for _ in range(samples):
+        calc.add_heating(bucket, ret, 55.0, 6.0)
+    return bucket
+
+
+def test_flow_trials_pick_the_warm_and_efficient_one():
+    trials = {
+        "2026-11-01|60": _day(100, 52),
+        "2026-11-02|55": _day(100, 44),
+        "2026-11-03|55": _day(20, 44),
+        "2026-11-04|50": _day(100, 38, unmet=4),  # too cold for the rooms
+        "2026-11-05|45": _day(12, 30),  # too few hours
+        "2026-11-06|65": {"asked": 3, "unmet": 0},  # never heated
+    }
+    rows = calc.flow_trials(trials)
+    assert [r["flow"] for r in rows] == [45, 50, 55, 60]
+    row = rows[2]
+    assert (row["days"], row["hours"], row["return"]) == (2, 10.0, 44.0)
+    assert (row["share"], row["unmet"], row["flow_measured"]) == (100.0, 0.0, 55.0)
+    assert row["efficiency"] == calc.efficiency(44)
+    assert calc.best_trial(rows) == 55
+    assert calc.best_trial([]) is None
+    days = calc.daily_condensing(trials)
+    assert days[date(2026, 11, 1)] == (calc.efficiency(52), 0.0)
+    assert date(2026, 11, 6) not in days
+
+
+def test_lowers_the_flow_while_the_return_can_improve():
+    rooms = {"A": calc.RoomState(history=[0] * 24)}
+    assert calc.recommendation(rooms, 60, None, 46.0, None)[0] == "Bajar a 57 °C"
+    assert calc.recommendation(rooms, 60, None, 44.0, None)[0] == "Mantener 60 °C"

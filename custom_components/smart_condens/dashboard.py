@@ -19,6 +19,8 @@ from .const import (
     CONF_ALLOW_WRITE,
     CONF_CLIMATE,
     CONF_FLOW,
+    CONF_FLOW_APPLIED,
+    CONF_FLOW_REQUESTED,
     CONF_GAS,
     CONF_NAME,
     CONF_OUTDOOR,
@@ -27,7 +29,12 @@ from .const import (
     DASHBOARD_URL,
     DOMAIN,
 )
-from .manager import EXTERNAL_SERIES, SmartCondensConfigEntry, statistic_id
+from .manager import (
+    CONDENSING_SERIES,
+    EXTERNAL_SERIES,
+    SmartCondensConfigEntry,
+    statistic_id,
+)
 from .panel import HOUSE_KEYS, ROOM_KEYS, build_panel
 
 _LOGGER = logging.getLogger(__name__)
@@ -65,9 +72,12 @@ def _build(hass: HomeAssistant, entry: SmartCondensConfigEntry) -> dict[str, Any
         "outdoor": manager.cfg.get(CONF_OUTDOOR),
         "gas": manager.cfg.get(CONF_GAS),
         "gas_unit": manager.gas_unit,
+        "flow_requested": manager.cfg.get(CONF_FLOW_REQUESTED),
+        "flow_applied": manager.cfg.get(CONF_FLOW_APPLIED),
     }
     gas_tur = manager.gas_tur if manager.use_gas_tur else {}
-    series = {s: statistic_id(entry, s) for s in EXTERNAL_SERIES}
+    names = (*EXTERNAL_SERIES, *CONDENSING_SERIES)
+    series = {s: statistic_id(entry, s) for s in names}
     return build_panel(
         house,
         rooms,

@@ -185,7 +185,7 @@ async def test_meter_in_m3_and_regulated_prices(hass):
     assert stats[series][-1]["change"] == pytest.approx(36 * price + fixed, abs=0.001)
 
     panel = await hass.async_add_executor_job(load_yaml_dict, str(panel_path(hass)))
-    gas = str(panel["views"][2])
+    gas = str(panel["views"][3])
     assert "sensor.my_cost_today" in gas
     assert "Gas total (m³)" in gas
 
