@@ -1,5 +1,12 @@
 # Cambios
 
+## [0.6.0] - 2026-12-09
+
+- Curva con la temperatura exterior (opcional): propone el tope de ida (d.71) a partir de la media de 6 horas de la calle (55 °C a 5 °C fuera, +1 °C por cada grado menos, entre 45 y 65). Solo propone: tú la preparas y confirmas, y la caldera se vuelve a leer; solo se da por buena si devuelve el valor pedido.
+- Límites: cambio mínimo de 3 °C, 6 horas entre cambios y 3 al día. Sin dato de la calle de la última hora no propone nada.
+- Aviso si el Bridge de Tado (o la entidad que elijas) deja de responder 10 minutos, y otro cuando vuelve. Se muestra en Home Assistant y, si lo indicas, por un servicio `notify`.
+- La caldera no se reinicia: ebusd no ofrece un comando seguro para ello.
+
 ## [0.5.0] - 2026-12-01
 
 - Vista «Desfase»: ajuste de las válvulas Tado y Zigbee con la sonda de cada estancia, con modos Observar (inicial), Automático y Apagado, e interruptor por estancia.
