@@ -33,6 +33,8 @@ from homeassistant.util import dt as dt_util
 from . import calc, gastur
 from . import const as c
 from .boiler import Boiler
+from .bridge import BridgeWatch
+from .curve import Curve
 from .offsets import Offsets
 
 _LOGGER = logging.getLogger(__name__)
@@ -107,6 +109,8 @@ class Manager:
             self.async_notify,
         )
         self.offsets = Offsets(self)
+        self.curve = Curve(self)
+        self.bridge = BridgeWatch(self)
 
     # --- storage and listeners -------------------------------------------------
     async def async_load(self) -> None:
@@ -120,6 +124,7 @@ class Manager:
         self.flow_set = data.get("flow_set", c.DEFAULT_FLOW_SET)
         self.boiler.log = data.get("boiler_log", [])
         self.offsets.load(data.get("offsets", {}))
+        self.curve.load(data.get("curve", {}))
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -129,6 +134,7 @@ class Manager:
             "flow_set": self.flow_set,
             "boiler_log": self.boiler.log,
             "offsets": self.offsets.as_dict(),
+            "curve": self.curve.as_dict(),
         }
 
     async def async_save(self) -> None:
@@ -159,6 +165,7 @@ class Manager:
                 c.CONF_BURNER_HEATING,
                 c.CONF_BURNER_DHW,
                 c.CONF_STARTS,
+                c.CONF_BRIDGE,
             )
         }
         for room in self.rooms.values():
@@ -364,9 +371,13 @@ class Manager:
                 bucket["unmet"] = bucket.get("unmet", 0) + state.history[-1]
 
     @callback
-    def _changed(self, _event: Any) -> None:
+    def _changed(self, event: Any) -> None:
         self.async_track_demand()
         self.async_notify()
+        if event.data.get("entity_id") == self.cfg.get(c.CONF_BRIDGE):
+            self.entry.async_create_task(
+                self.hass, self.bridge.async_check(), "smart_condens_bridge"
+            )
 
     @callback
     def _hourly(self, _now: datetime) -> None:
@@ -390,11 +401,34 @@ class Manager:
                 self.value(c.CONF_FLOW),
                 self.value(c.CONF_OUTDOOR),
             )
+        self.curve.add_sample(now, self.value(c.CONF_OUTDOOR))
         self.async_notify()
         self.async_schedule_save()
         self.entry.async_create_task(
             self.hass, self.offsets.async_step(), "smart_condens_offsets"
         )
+        self.entry.async_create_task(
+            self.hass, self.curve.async_step(), "smart_condens_curve"
+        )
+        self.entry.async_create_task(
+            self.hass, self.bridge.async_check(), "smart_condens_bridge"
+        )
+
+    async def async_send(self, text: str) -> None:
+        """Also send a warning to the notify service the user chose, if any."""
+        service = (self.cfg.get(c.CONF_NOTIFY) or "").strip()
+        domain, _, name = service.partition(".")
+        if domain != "notify" or not name:
+            return
+        try:
+            await self.hass.services.async_call(
+                "notify",
+                name,
+                {"title": "Smart Condens", "message": text},
+                blocking=True,
+            )
+        except Exception:  # noqa: BLE001 - a broken notifier must not stop the rest
+            _LOGGER.warning("No se pudo enviar el aviso por %s", service)
 
     async def _prices_changed(self, _event: Any) -> None:
         await self.async_update_gas()

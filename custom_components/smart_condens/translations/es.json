@@ -22,6 +22,9 @@
           "watts_per_element": "Vatios por elemento (ΔT50)",
           "create_dashboard": "Crear el panel en la barra lateral",
           "allow_boiler_write": "Permitir cambiar ajustes de la caldera (con confirmación)",
+          "weather_curve": "Proponer el tope de ida según el tiempo exterior (curva; tú confirmas)",
+          "bridge_entity": "Entidad del Bridge de Tado para avisar si pierde la comunicación (opcional)",
+          "notify_service": "Servicio de aviso, por ejemplo notify.movil (opcional)",
           "ebusd_topic": "Tema MQTT de ebusd",
           "ebusd_circuit": "Circuito de la caldera en ebusd"
         }
@@ -76,6 +79,9 @@
           "watts_per_element": "Vatios por elemento (ΔT50)",
           "create_dashboard": "Crear el panel en la barra lateral",
           "allow_boiler_write": "Permitir cambiar ajustes de la caldera (con confirmación)",
+          "weather_curve": "Proponer el tope de ida según el tiempo exterior (curva; tú confirmas)",
+          "bridge_entity": "Entidad del Bridge de Tado para avisar si pierde la comunicación (opcional)",
+          "notify_service": "Servicio de aviso, por ejemplo notify.movil (opcional)",
           "ebusd_topic": "Tema MQTT de ebusd",
           "ebusd_circuit": "Circuito de la caldera en ebusd"
         }

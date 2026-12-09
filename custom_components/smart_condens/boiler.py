@@ -148,6 +148,8 @@ class Boiler:
         self._lock = asyncio.Lock()
         self._last_write = 0.0
         self._cancel_expiry: Callable[[], None] | None = None
+        # Called with (key, value) only after the boiler itself confirmed the value.
+        self.on_applied: Callable[[str, str], None] | None = None
 
     async def _async_request(
         self, param: Param, action: str, payload: str
@@ -292,6 +294,8 @@ class Boiler:
             self.values[param.key] = result
             if result == pending.new:
                 text = f"Aplicado y comprobado: {param.label} {pending.old} → {result}"
+                if self.on_applied is not None:
+                    self.on_applied(param.key, result)
             elif result is None:
                 text = (
                     f"Enviado pero SIN comprobar: mira {param.label} en la caldera "

@@ -22,6 +22,9 @@
           "watts_per_element": "Watts per radiator element (dT50)",
           "create_dashboard": "Create the sidebar dashboard",
           "allow_boiler_write": "Allow changing boiler settings (with confirmation)",
+          "weather_curve": "Propose the max flow from the outdoor temperature (curve; you confirm)",
+          "bridge_entity": "Tado Bridge entity to warn when it stops answering (optional)",
+          "notify_service": "Notify service, e.g. notify.mobile (optional)",
           "ebusd_topic": "ebusd MQTT topic",
           "ebusd_circuit": "Boiler circuit in ebusd"
         }
@@ -76,6 +79,9 @@
           "watts_per_element": "Watts per radiator element (dT50)",
           "create_dashboard": "Create the sidebar dashboard",
           "allow_boiler_write": "Allow changing boiler settings (with confirmation)",
+          "weather_curve": "Propose the max flow from the outdoor temperature (curve; you confirm)",
+          "bridge_entity": "Tado Bridge entity to warn when it stops answering (optional)",
+          "notify_service": "Notify service, e.g. notify.mobile (optional)",
           "ebusd_topic": "ebusd MQTT topic",
           "ebusd_circuit": "Boiler circuit in ebusd"
         }

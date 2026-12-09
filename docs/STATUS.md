@@ -1,12 +1,12 @@
 # Estado
 
-**Versión:** 0.5.0, en PR (sin fusionar). La 0.4.1 está en `main`.
+**Versión:** 0.6.0, en PR (sin fusionar). La 0.5.0 está en `main` y publicada.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
 
 ## Comprobado
-- 63 pruebas automáticas.
+- 83 pruebas automáticas. En un entorno con Home Assistant 2026.2.3, 28 pruebas de integración (panel y desfase) fallan también en `main` por `frontend.async_panel_exists`; las 55 restantes pasan, incluidas las de la curva y el Bridge.
 - Ajuste del desfase (`offsets.py`): Home Assistant 2026.11.3 de pruebas con una integración `tado` simulada y una válvula Zigbee por MQTT: detección, escritura, vuelta al original y reinicio.
 - Parámetros del ajuste elegidos con una simulación sencilla de válvula, radiador y estancia (no se guarda en el repo).
 - Gas TUR (`gastur.py`): depende de los atributos de su sensor de precio (`historial`, `iva`, `impuesto_hidrocarburos`, `alquiler_contador_dia`, `factor_conversion`).
@@ -15,6 +15,9 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Marcadores sin dato (0.4.1) comprobados en ese Home Assistant.
 
 ## Sin comprobar
+- Curva (`curve.py`) y aviso del Bridge (`bridge.py`): probadas con un gestor simulado, no cargadas en un Home Assistant 2026.11 ni con una caldera real. La curva solo propone; el cambio sigue el paso preparar + confirmar de `boiler.py`.
+- Qué entidad del Bridge de Tado cambia de estado al caerse (hay que elegirla en las opciones).
+- Reinicio de la caldera: no existe mensaje seguro en ebusd-configuration (solo d.96, valores de fábrica); no implementado.
 - Ajuste del desfase con válvulas reales: respuesta de Tado y de las Zigbee, frecuencia con la que informan y si el desfase caliente supera ±5 °C.
 - Que `current_temperature` de cada válvula Zigbee incluya su calibración.
 - Zonas de Tado con varias válvulas.
@@ -27,4 +30,4 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Primera lectura real con «Leer de la caldera» (sin escritura activada).
 - Valorar subir el mínimo de Home Assistant en `hacs.json`.
 - Observar 2-3 días antes de pasar a Automático.
-- Comprobar que HACS muestra la versión publicada.
+- Arreglo del estado «Sin datos» al arrancar el desfase (propuesto, sin hacer).
