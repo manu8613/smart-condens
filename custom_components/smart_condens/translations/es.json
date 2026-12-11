@@ -214,6 +214,19 @@
       },
       "bias": {
         "name": "Desfase natural"
+      },
+      "comms_issue": {
+        "name": "Comunicación Tado ↔ caldera",
+        "state": {
+          "ok": "Correcta",
+          "tado_silent": "El Tado no manda",
+          "not_followed": "La caldera no obedece",
+          "ebusd": "Sin datos de ebusd",
+          "unconfigured": "Sin configurar"
+        }
+      },
+      "comms_status": {
+        "name": "Estado de la comunicación"
       }
     },
     "number": {
@@ -222,6 +235,9 @@
       },
       "new_flow_max": {
         "name": "Nuevo tope de ida"
+      },
+      "safe_flow": {
+        "name": "Tope de ida de seguridad"
       }
     },
     "select": {
@@ -235,6 +251,16 @@
           "observe": "Observar",
           "auto": "Automático"
         }
+      },
+      "comms_action": {
+        "name": "Si falla la comunicación",
+        "state": {
+          "warn": "Solo avisar",
+          "safe": "Preparar valores de seguridad"
+        }
+      },
+      "safe_pump": {
+        "name": "Bomba de seguridad"
       }
     },
     "button": {
@@ -255,6 +281,9 @@
       },
       "cancel_change": {
         "name": "Cancelar cambio"
+      },
+      "comms_apply": {
+        "name": "Preparar valores de seguridad"
       }
     },
     "switch": {

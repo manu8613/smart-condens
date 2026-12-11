@@ -16,7 +16,7 @@ from homeassistant.const import PERCENTAGE, UnitOfPower, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import calc
+from . import calc, comms
 from . import const as c
 from .entity import SmartCondensEntity
 from .manager import Manager, SmartCondensConfigEntry
@@ -122,6 +122,18 @@ HOUSE: tuple[Description, ...] = (
         extra=lambda m: {"warning": m.boiler.warning},
         device_class=SensorDeviceClass.ENUM,
         options=["none", "pending"],
+    ),
+    Description(
+        key="comms_issue",
+        value=lambda m: m.comms.issue,
+        extra=lambda m: {"detail": m.comms.detail, "log": list(m.comms.log)},
+        device_class=SensorDeviceClass.ENUM,
+        options=list(comms.ISSUES),
+    ),
+    Description(
+        key="comms_status",
+        value=lambda m: m.comms.detail[:255],
+        extra=lambda m: {"log": list(m.comms.log)},
     ),
     Description(
         key="boiler_status",

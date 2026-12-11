@@ -214,6 +214,19 @@
       },
       "bias": {
         "name": "Natural offset"
+      },
+      "comms_issue": {
+        "name": "Tado ↔ boiler communication",
+        "state": {
+          "ok": "OK",
+          "tado_silent": "Tado is silent",
+          "not_followed": "Boiler not following",
+          "ebusd": "No ebusd data",
+          "unconfigured": "Not configured"
+        }
+      },
+      "comms_status": {
+        "name": "Communication status"
       }
     },
     "number": {
@@ -222,6 +235,9 @@
       },
       "new_flow_max": {
         "name": "New flow limit"
+      },
+      "safe_flow": {
+        "name": "Safe max flow"
       }
     },
     "select": {
@@ -235,6 +251,16 @@
           "observe": "Observe",
           "auto": "Automatic"
         }
+      },
+      "comms_action": {
+        "name": "If communication fails",
+        "state": {
+          "warn": "Only warn",
+          "safe": "Prepare safe values"
+        }
+      },
+      "safe_pump": {
+        "name": "Safe pump setting"
       }
     },
     "button": {
@@ -255,6 +281,9 @@
       },
       "cancel_change": {
         "name": "Cancel change"
+      },
+      "comms_apply": {
+        "name": "Prepare safe values"
       }
     },
     "switch": {

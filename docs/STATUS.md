@@ -1,12 +1,12 @@
 # Estado
 
-**Versión:** 0.6.0, en PR (sin fusionar). La 0.5.0 está en `main` y publicada.
+**Versión:** 0.7.0, en PR (sin fusionar). La 0.6.0 está en `main` (PR #7).
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
 
 ## Comprobado
-- 83 pruebas automáticas. En un entorno con Home Assistant 2026.2.3, 28 pruebas de integración (panel y desfase) fallan también en `main` por `frontend.async_panel_exists`; las 55 restantes pasan, incluidas las de la curva y el Bridge.
+- 99 pruebas automáticas. En un entorno con Home Assistant 2026.2.3, 28 pruebas de integración (panel y desfase) fallan también en `main` por `frontend.async_panel_exists`; las 71 restantes pasan, incluidas las de la curva, el Bridge y la comunicación.
 - Ajuste del desfase (`offsets.py`): Home Assistant 2026.11.3 de pruebas con una integración `tado` simulada y una válvula Zigbee por MQTT: detección, escritura, vuelta al original y reinicio.
 - Parámetros del ajuste elegidos con una simulación sencilla de válvula, radiador y estancia (no se guarda en el repo).
 - Gas TUR (`gastur.py`): depende de los atributos de su sensor de precio (`historial`, `iva`, `impuesto_hidrocarburos`, `alquiler_contador_dia`, `factor_conversion`).
@@ -15,6 +15,8 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Marcadores sin dato (0.4.1) comprobados en ese Home Assistant.
 
 ## Sin comprobar
+- Comunicación (`comms.py`): probada con un gestor simulado, no en un Home Assistant 2026.11 ni con la caldera. Los tiempos (15 min de silencio, 5 °C durante 10 min) son una primera estimación: hay que mirar con qué frecuencia refresca ebusd la consigna del Tado antes de fiarse del aviso.
+- Parar la calefacción: `SetMode` (`disablehc`) existe en ebusd-configuration, pero lo escribe el Tado cada pocos segundos, exige nivel «install» y escribirlo sin conocer el resto de campos puede alterar el agua caliente. No implementado.
 - Curva (`curve.py`) y aviso del Bridge (`bridge.py`): probadas con un gestor simulado, no cargadas en un Home Assistant 2026.11 ni con una caldera real. La curva solo propone; el cambio sigue el paso preparar + confirmar de `boiler.py`.
 - Qué entidad del Bridge de Tado cambia de estado al caerse (hay que elegirla en las opciones).
 - Reinicio de la caldera: no existe mensaje seguro en ebusd-configuration (solo d.96, valores de fábrica); no implementado.

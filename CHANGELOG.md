@@ -1,5 +1,11 @@
 # Cambios
 
+## [0.7.0] - 2026-12-11
+
+- Apartado «Comunicación» en la pestaña «Ajustar caldera»: vigila la orden que el Tado manda por ebusd y la que la caldera aplica. Avisa si el Tado no manda nada en 15 minutos, si la caldera no aplica lo pedido (más de 5 °C de diferencia durante 10 minutos, contando el tope d.71) o si ebusd no da datos durante 5 minutos, y avisa cuando se restablece.
+- Menú «Si falla la comunicación»: solo avisar, o preparar valores de seguridad (tope de ida y bomba que eliges). Nunca se envía solo: pasa por preparar, confirmar por un administrador y relectura de la caldera.
+- No incluido: parar la calefacción desde ebusd. Sigue pendiente de comprobar el mensaje `SetMode` en tu caldera.
+
 ## [0.6.0] - 2026-12-09
 
 - Curva con la temperatura exterior (opcional): propone el tope de ida (d.71) a partir de la media de 6 horas de la calle (55 °C a 5 °C fuera, +1 °C por cada grado menos, entre 45 y 65). Solo propone: tú la preparas y confirmas, y la caldera se vuelve a leer; solo se da por buena si devuelve el valor pedido.

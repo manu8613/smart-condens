@@ -34,6 +34,7 @@ from . import calc, gastur
 from . import const as c
 from .boiler import Boiler
 from .bridge import BridgeWatch
+from .comms import Comms
 from .curve import Curve
 from .offsets import Offsets
 
@@ -111,6 +112,7 @@ class Manager:
         self.offsets = Offsets(self)
         self.curve = Curve(self)
         self.bridge = BridgeWatch(self)
+        self.comms = Comms(self)
 
     # --- storage and listeners -------------------------------------------------
     async def async_load(self) -> None:
@@ -125,6 +127,7 @@ class Manager:
         self.boiler.log = data.get("boiler_log", [])
         self.offsets.load(data.get("offsets", {}))
         self.curve.load(data.get("curve", {}))
+        self.comms.load(data.get("comms", {}))
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -135,6 +138,7 @@ class Manager:
             "boiler_log": self.boiler.log,
             "offsets": self.offsets.as_dict(),
             "curve": self.curve.as_dict(),
+            "comms": self.comms.as_dict(),
         }
 
     async def async_save(self) -> None:
@@ -166,6 +170,8 @@ class Manager:
                 c.CONF_BURNER_DHW,
                 c.CONF_STARTS,
                 c.CONF_BRIDGE,
+                c.CONF_FLOW_REQUESTED,
+                c.CONF_FLOW_APPLIED,
             )
         }
         for room in self.rooms.values():
@@ -374,6 +380,13 @@ class Manager:
     def _changed(self, event: Any) -> None:
         self.async_track_demand()
         self.async_notify()
+        if event.data.get("entity_id") in (
+            self.cfg.get(c.CONF_FLOW_REQUESTED),
+            self.cfg.get(c.CONF_FLOW_APPLIED),
+        ):
+            self.entry.async_create_task(
+                self.hass, self.comms.async_check(), "smart_condens_comms"
+            )
         if event.data.get("entity_id") == self.cfg.get(c.CONF_BRIDGE):
             self.entry.async_create_task(
                 self.hass, self.bridge.async_check(), "smart_condens_bridge"
@@ -412,6 +425,9 @@ class Manager:
         )
         self.entry.async_create_task(
             self.hass, self.bridge.async_check(), "smart_condens_bridge"
+        )
+        self.entry.async_create_task(
+            self.hass, self.comms.async_check(), "smart_condens_comms"
         )
 
     async def async_send(self, text: str) -> None:

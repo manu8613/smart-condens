@@ -7,6 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .boiler import PARAMS
+from .comms import ACTIONS
 from .entity import SmartCondensEntity
 from .manager import Manager, SmartCondensConfigEntry
 from .offsets import MODES
@@ -18,7 +19,14 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     manager = entry.runtime_data
-    async_add_entities([NewPumpSelect(manager), OffsetModeSelect(manager)])
+    async_add_entities(
+        [
+            NewPumpSelect(manager),
+            OffsetModeSelect(manager),
+            CommsActionSelect(manager),
+            SafePumpSelect(manager),
+        ]
+    )
 
 
 class NewPumpSelect(SmartCondensEntity, SelectEntity):
@@ -48,3 +56,37 @@ class OffsetModeSelect(SmartCondensEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         await self.manager.offsets.async_set_mode(option)
+
+
+class CommsActionSelect(SmartCondensEntity, SelectEntity):
+    """What to do if the Tado stops reaching the boiler."""
+
+    def __init__(self, manager: Manager) -> None:
+        super().__init__(manager, "comms_action")
+        self._attr_options = list(ACTIONS)
+
+    @property
+    def current_option(self) -> str:
+        return self.manager.comms.action
+
+    async def async_select_option(self, option: str) -> None:
+        self.manager.comms.action = option
+        self.manager.async_notify()
+        self.manager.async_schedule_save()
+
+
+class SafePumpSelect(SmartCondensEntity, SelectEntity):
+    """Pump setting the menu proposes when communication is lost."""
+
+    def __init__(self, manager: Manager) -> None:
+        super().__init__(manager, "safe_pump")
+        self._attr_options = list(PARAMS["pump"].options)
+
+    @property
+    def current_option(self) -> str:
+        return self.manager.comms.safe_pump
+
+    async def async_select_option(self, option: str) -> None:
+        self.manager.comms.safe_pump = option
+        self.manager.async_notify()
+        self.manager.async_schedule_save()
