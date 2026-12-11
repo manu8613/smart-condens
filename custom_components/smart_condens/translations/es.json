@@ -241,6 +241,9 @@
       },
       "safe_flow": {
         "name": "Tope de ida de seguridad"
+      },
+      "safestop_delay": {
+        "name": "Espera antes de parar (minutos)"
       }
     },
     "select": {

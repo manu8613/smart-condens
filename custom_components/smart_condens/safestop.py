@@ -1,5 +1,5 @@
-"""Safety stop: if the Tado Bridge reports "disconnected", ask the boiler to stop
-heating until it reconnects.
+"""Safety stop: if the Tado Bridge reports "disconnected" for the time the user chose (15
+minutes by default), ask the boiler to stop heating until it reconnects.
 
 How: the boiler is told by the controller through the ebusd message SetMode. We
 read the last SetMode ebusd saw, change ONLY its `disablehc` field and send it
@@ -36,7 +36,8 @@ MESSAGE = "SetMode"
 FIELD = "disablehc"
 DOWN_STATES = {"off", "disconnected"}  # unavailable/unknown never stop the boiler
 UP_STATES = {"on", "connected"}
-DOWN_SECONDS = 120  # disconnected this long before stopping
+DELAY_DEFAULT = 15  # minutes disconnected before stopping; the user can change it
+DELAY_MIN, DELAY_MAX = 1, 120
 UP_SECONDS = 60  # connected this long before releasing
 RESEND_SECONDS = 20  # the Tado's receiver writes SetMode too: say it again
 MAX_HOLD_SECONDS = 6 * 3600  # never hold longer than this without a person
@@ -100,6 +101,7 @@ class SafeStop:
     def __init__(self, manager: Manager) -> None:
         self.manager = manager
         self.enabled = False
+        self.delay_minutes = DELAY_DEFAULT
         self.held = False
         self.status = "Apagada"
         self.log: list[str] = []
@@ -111,9 +113,11 @@ class SafeStop:
 
     def load(self, data: dict[str, Any]) -> None:
         self.enabled = bool(data.get("enabled", False))
+        delay = int(data.get("delay_minutes", DELAY_DEFAULT))
+        self.delay_minutes = min(DELAY_MAX, max(DELAY_MIN, delay))
 
     def as_dict(self) -> dict[str, Any]:
-        return {"enabled": self.enabled}
+        return {"enabled": self.enabled, "delay_minutes": self.delay_minutes}
 
     @property
     def entity_id(self) -> str | None:
@@ -224,9 +228,12 @@ class SafeStop:
             self._up_since = None
             self._down_since = self._down_since or now
             if not self.held:
-                wait = DOWN_SECONDS - (now - self._down_since)
+                wait = self.delay_minutes * 60 - (now - self._down_since)
                 if wait > 0:
-                    self.status = f"Bridge desconectado: se parará en {wait:.0f} s"
+                    self.status = (
+                        "Bridge desconectado: se parará la calefacción en "
+                        f"{wait / 60:.0f} min si no vuelve"
+                    )
                 else:
                     await self._stop("Bridge de Tado desconectado")
             elif now - self._held_since > MAX_HOLD_SECONDS:

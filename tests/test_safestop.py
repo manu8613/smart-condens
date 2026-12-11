@@ -105,7 +105,7 @@ def _stop(hass, **kw):
 async def test_off_by_default_never_stops(hass):
     _, stop = _stop(hass)
     hass.states.async_set("binary_sensor.bridge", "off")
-    stop._down_since = time.time() - 600
+    stop._down_since = time.time() - 20 * 60
     await stop.async_check()
     assert stop.sets == [] and not stop.held
 
@@ -115,8 +115,8 @@ async def test_waits_two_minutes_then_stops_then_releases(hass):
     stop.enabled = True
     hass.states.async_set("binary_sensor.bridge", "off")
     await stop.async_check()
-    assert stop.sets == [] and "se parará" in stop.status
-    stop._down_since = time.time() - 130
+    assert stop.sets == [] and "se parará" in stop.status and "15 min" in stop.status
+    stop._down_since = time.time() - 16 * 60
     await stop.async_check()
     assert stop.sets == [True] and stop.held
     assert len(manager.sent) == 1
@@ -135,7 +135,7 @@ async def test_unavailable_bridge_never_stops(hass):
     _, stop = _stop(hass)
     stop.enabled = True
     hass.states.async_set("binary_sensor.bridge", "unavailable")
-    stop._down_since = time.time() - 600
+    stop._down_since = time.time() - 20 * 60
     await stop.async_check()
     assert stop.sets == []
 
@@ -175,7 +175,7 @@ async def test_failure_is_reported_not_hidden(hass):
 
     stop._set = broken
     hass.states.async_set("binary_sensor.bridge", "off")
-    stop._down_since = time.time() - 600
+    stop._down_since = time.time() - 20 * 60
     await stop.async_check()
     assert not stop.held and "No se pudo parar" in stop.status
     assert manager.sent
@@ -185,3 +185,25 @@ async def test_write_disabled_sends_nothing(hass):
     stop = s.SafeStop(_manager(hass, allow_write=False))
     with pytest.raises(HomeAssistantError):
         await stop._set(True)
+
+
+async def test_the_wait_can_be_chosen(hass):
+    _, stop = _stop(hass)
+    stop.enabled, stop.delay_minutes = True, 20
+    hass.states.async_set("binary_sensor.bridge", "off")
+    stop._down_since = time.time() - 16 * 60
+    await stop.async_check()
+    assert stop.sets == [] and not stop.held
+    stop._down_since = time.time() - 21 * 60
+    await stop.async_check()
+    assert stop.sets == [True]
+
+
+def test_delay_is_kept_within_limits_when_loaded(hass):
+    stop = s.SafeStop(_manager(hass))
+    stop.load({"enabled": True, "delay_minutes": 5000})
+    assert stop.delay_minutes == s.DELAY_MAX
+    stop.load({"delay_minutes": 0})
+    assert stop.delay_minutes == s.DELAY_MIN
+    stop.load({})
+    assert stop.delay_minutes == s.DELAY_DEFAULT

@@ -27,6 +27,7 @@ HOUSE_KEYS = {
     "safe_pump": "select",
     "comms_apply": "button",
     "safestop": "switch",
+    "safestop_delay": "number",
     "safestop_status": "sensor",
     "safestop_test": "button",
     "safestop_now": "button",
@@ -754,9 +755,9 @@ def build_panel(
     stop_cards: list[dict[str, Any]] = [
         _markdown(
             "⚠️ **Parada de seguridad.** Si el Bridge de Tado (la entidad elegida en "
-            "las opciones) pasa a *desconectado* dos minutos, se pide a la caldera "
-            "que pare la calefacción, y se suelta cuando vuelve a conectar (un minuto "
-            "conectado) o a las 6 horas. **Escribe en la caldera sin confirmación "
+            "las opciones) pasa a *desconectado* el tiempo que elijas abajo, se pide a la "
+            "caldera que pare la calefacción, y se suelta cuando vuelve a conectar (un "
+            "minuto conectado) o a las 6 horas. **Escribe en la caldera sin confirmación "
             "cada vez.** Está apagada hasta que la actives. Antes, pulsa «Probar sin "
             "enviar»."
         ),
@@ -764,7 +765,13 @@ def build_panel(
         _full(
             {
                 "type": "entities",
-                "entities": [{"entity": house["safestop"], "name": "Activada"}],
+                "entities": [
+                    {"entity": house["safestop"], "name": "Activada"},
+                    {
+                        "entity": house["safestop_delay"],
+                        "name": "Esperar desconectado (min)",
+                    },
+                ],
             }
         ),
         _button(house["safestop_test"], "Probar sin enviar", "mdi:test-tube"),

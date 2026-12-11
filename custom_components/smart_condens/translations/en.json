@@ -241,6 +241,9 @@
       },
       "safe_flow": {
         "name": "Safe max flow"
+      },
+      "safestop_delay": {
+        "name": "Wait before stopping (minutes)"
       }
     },
     "select": {
