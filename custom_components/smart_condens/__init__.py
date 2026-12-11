@@ -57,6 +57,7 @@ async def async_unload_entry(
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         entry.runtime_data.boiler.async_shutdown()
+        entry.runtime_data.safestop.async_shutdown()
         await entry.runtime_data.async_save()
         async_remove_dashboard(hass, entry)
     return unloaded

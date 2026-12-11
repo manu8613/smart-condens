@@ -26,6 +26,11 @@ HOUSE_KEYS = {
     "safe_flow": "number",
     "safe_pump": "select",
     "comms_apply": "button",
+    "safestop": "switch",
+    "safestop_status": "sensor",
+    "safestop_test": "button",
+    "safestop_now": "button",
+    "safestop_release": "button",
     "flow_set": "number",
     "new_flow_max": "number",
     "new_pump": "select",
@@ -746,7 +751,37 @@ def build_panel(
             "'log') or [] %}- {{ l }}\n{% endfor %}"
         ),
     ]
+    stop_cards: list[dict[str, Any]] = [
+        _markdown(
+            "⚠️ **Parada de seguridad.** Si el Bridge de Tado (la entidad elegida en "
+            "las opciones) pasa a *desconectado* dos minutos, se pide a la caldera "
+            "que pare la calefacción, y se suelta cuando vuelve a conectar (un minuto "
+            "conectado) o a las 6 horas. **Escribe en la caldera sin confirmación "
+            "cada vez.** Está apagada hasta que la actives. Antes, pulsa «Probar sin "
+            "enviar»."
+        ),
+        _markdown(f"**{_show(house['safestop_status'])}**"),
+        _full(
+            {
+                "type": "entities",
+                "entities": [{"entity": house["safestop"], "name": "Activada"}],
+            }
+        ),
+        _button(house["safestop_test"], "Probar sin enviar", "mdi:test-tube"),
+        _button(
+            house["safestop_now"],
+            "Parar ahora (prueba)",
+            "mdi:hand-back-left",
+            "Se va a pedir a la caldera que pare la calefacción. ¿Seguro?",
+        ),
+        _button(house["safestop_release"], "Soltar la parada", "mdi:play"),
+        _markdown(
+            f"{{% for l in state_attr('{house['safestop_status']}',"
+            "'log') or [] %}- {{ l }}\n{% endfor %}"
+        ),
+    ]
     boiler.append(_section("Comunicación", "mdi:lan-connect", comms_cards))
+    boiler.append(_section("Parada de seguridad", "mdi:shield-off", stop_cards))
 
     def view(title: str, path: str, icon: str, sections: list) -> dict[str, Any]:
         return {

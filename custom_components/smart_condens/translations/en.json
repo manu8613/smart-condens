@@ -227,6 +227,9 @@
       },
       "comms_status": {
         "name": "Communication status"
+      },
+      "safestop_status": {
+        "name": "Safety stop status"
       }
     },
     "number": {
@@ -284,11 +287,23 @@
       },
       "comms_apply": {
         "name": "Prepare safe values"
+      },
+      "safestop_test": {
+        "name": "Test stop without sending"
+      },
+      "safestop_now": {
+        "name": "Stop heating now"
+      },
+      "safestop_release": {
+        "name": "Release the stop"
       }
     },
     "switch": {
       "offset_auto": {
         "name": "Correct offset"
+      },
+      "safestop": {
+        "name": "Automatic safety stop"
       }
     }
   }
