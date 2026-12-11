@@ -20,6 +20,18 @@ HOUSE_KEYS = {
     "boiler_pump": "sensor",
     "boiler_pending": "sensor",
     "boiler_status": "sensor",
+    "comms_issue": "sensor",
+    "comms_status": "sensor",
+    "comms_action": "select",
+    "safe_flow": "number",
+    "safe_pump": "select",
+    "comms_apply": "button",
+    "safestop": "switch",
+    "safestop_delay": "number",
+    "safestop_status": "sensor",
+    "safestop_test": "button",
+    "safestop_now": "button",
+    "safestop_release": "button",
     "flow_set": "number",
     "new_flow_max": "number",
     "new_pump": "select",
@@ -697,6 +709,86 @@ def build_panel(
             )
         )
         boiler = [_section("Estado", "mdi:water-boiler", boiler_cards)]
+
+    issue = house["comms_issue"]
+    comms_cards: list[dict[str, Any]] = [
+        _markdown(
+            "Vigila lo que el Tado manda por ebusd y lo que la caldera aplica. "
+            "Si deja de mandar, o la caldera no lo sigue, te avisa y aquí eliges "
+            "qué hacer. **Nada se envía sin que lo confirmes.**"
+        ),
+        _markdown(f"**{_show(house['comms_status'])}**"),
+        _full(
+            {
+                "type": "entities",
+                "entities": [
+                    {"entity": house["comms_action"], "name": "Si falla"},
+                    {"entity": house["safe_flow"], "name": "Tope de ida de seguridad"},
+                    {"entity": house["safe_pump"], "name": "Bomba de seguridad"},
+                ],
+            }
+        ),
+        _full(
+            {
+                "type": "conditional",
+                "conditions": [
+                    {"condition": "state", "entity": issue, "state_not": "ok"}
+                ],
+                "card": _button(
+                    house["comms_apply"],
+                    "Preparar valores de seguridad",
+                    "mdi:shield-alert",
+                ),
+            }
+        ),
+        _markdown(
+            "Después revisa y pulsa «CONFIRMAR» en el paso 2. Si hay dos valores "
+            "distintos, vuelve a pulsar para preparar el segundo."
+            if allow_write
+            else "La escritura en la caldera está desactivada en las opciones."
+        ),
+        _markdown(
+            f"{{% for l in state_attr('{house['comms_status']}',"
+            "'log') or [] %}- {{ l }}\n{% endfor %}"
+        ),
+    ]
+    stop_cards: list[dict[str, Any]] = [
+        _markdown(
+            "⚠️ **Parada de seguridad.** Si el Bridge de Tado (la entidad elegida en "
+            "las opciones) pasa a *desconectado* el tiempo que elijas abajo, se pide a la "
+            "caldera que pare la calefacción, y se suelta cuando vuelve a conectar (un "
+            "minuto conectado) o a las 6 horas. **Escribe en la caldera sin confirmación "
+            "cada vez.** Está apagada hasta que la actives. Antes, pulsa «Probar sin "
+            "enviar»."
+        ),
+        _markdown(f"**{_show(house['safestop_status'])}**"),
+        _full(
+            {
+                "type": "entities",
+                "entities": [
+                    {"entity": house["safestop"], "name": "Activada"},
+                    {
+                        "entity": house["safestop_delay"],
+                        "name": "Esperar desconectado (min)",
+                    },
+                ],
+            }
+        ),
+        _button(house["safestop_test"], "Probar sin enviar", "mdi:test-tube"),
+        _button(
+            house["safestop_now"],
+            "Parar ahora (prueba)",
+            "mdi:hand-back-left",
+            "Se va a pedir a la caldera que pare la calefacción. ¿Seguro?",
+        ),
+        _button(house["safestop_release"], "Soltar la parada", "mdi:play"),
+        _markdown(
+            f"{{% for l in state_attr('{house['safestop_status']}',"
+            "'log') or [] %}- {{ l }}\n{% endfor %}"
+        ),
+    ]
+    boiler.append(_section("Comunicación", "mdi:lan-connect", comms_cards))
+    boiler.append(_section("Parada de seguridad", "mdi:shield-off", stop_cards))
 
     def view(title: str, path: str, icon: str, sections: list) -> dict[str, Any]:
         return {

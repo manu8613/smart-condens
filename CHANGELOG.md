@@ -1,5 +1,12 @@
 # Cambios
 
+## [0.7.0] - 2026-12-11
+
+- Apartado «Comunicación» en la pestaña «Ajustar caldera»: vigila la orden que el Tado manda por ebusd y la que la caldera aplica. Avisa si el Tado no manda nada en 15 minutos, si la caldera no aplica lo pedido (más de 5 °C de diferencia durante 10 minutos, contando el tope d.71) o si ebusd no da datos durante 5 minutos, y avisa cuando se restablece.
+- Menú «Si falla la comunicación»: solo avisar, o preparar valores de seguridad (tope de ida y bomba que eliges). Nunca se envía solo: pasa por preparar, confirmar por un administrador y relectura de la caldera.
+- Parada de seguridad (`safestop.py`, apagada por defecto): si la entidad del Bridge de Tado pasa a «desconectado» (`off`) durante el tiempo que elijas (15 minutos por defecto, de 1 a 120), pide a la caldera que pare la calefacción cambiando solo `disablehc` de `SetMode`, la repite cada 20 s mientras siga así, y la suelta tras 1 minuto conectado o a las 6 horas. «No disponible» o «desconocido» nunca la disparan. Si ebusd no da `SetMode` completo en JSON, no envía nada. Botones: «Probar sin enviar», «Parar ahora» y «Soltar». Es una escritura sin confirmar cada vez, así que choca con la regla de `CLAUDE.md` hasta que el propietario la cambie.
+- No hay reinicio de la caldera.
+
 ## [0.6.0] - 2026-12-09
 
 - Curva con la temperatura exterior (opcional): propone el tope de ida (d.71) a partir de la media de 6 horas de la calle (55 °C a 5 °C fuera, +1 °C por cada grado menos, entre 45 y 65). Solo propone: tú la preparas y confirmas, y la caldera se vuelve a leer; solo se da por buena si devuelve el valor pedido.

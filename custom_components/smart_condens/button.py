@@ -27,10 +27,22 @@ ACTIONS: dict[str, Callable[[Manager], Awaitable[None]]] = {
     "prepare_flow_max": lambda m: m.boiler.async_prepare("flow_max"),
     "prepare_pump": lambda m: m.boiler.async_prepare("pump"),
     "confirm_change": lambda m: m.boiler.async_confirm(),
+    "comms_apply": lambda m: m.comms.async_apply(),
+    "safestop_test": lambda m: m.safestop.async_dry_run(),
+    "safestop_now": lambda m: m.safestop.async_stop_now(),
+    "safestop_release": lambda m: m.safestop.async_release_now(),
     "cancel_change": _cancel,
 }
 # Only an administrator, by hand, may do these: no automations.
-ADMIN_ONLY = {"prepare_flow_max", "prepare_pump", "confirm_change"}
+ADMIN_ONLY = {
+    "prepare_flow_max",
+    "prepare_pump",
+    "confirm_change",
+    "comms_apply",
+    "safestop_test",
+    "safestop_now",
+    "safestop_release",
+}
 
 
 async def async_setup_entry(

@@ -19,6 +19,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     manager = entry.runtime_data
+    async_add_entities([SafeStopSwitch(manager)])
     for room, data in manager.rooms.items():
         if data.get(c.CONF_TEMP):
             async_add_entities(
@@ -39,3 +40,24 @@ class RoomOffsetSwitch(SmartCondensEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.manager.offsets.async_set_enabled(self.room_id, False)
+
+
+class SafeStopSwitch(SmartCondensEntity, SwitchEntity):
+    """Stop the heating by itself while the Tado Bridge is disconnected."""
+
+    def __init__(self, manager: Manager) -> None:
+        super().__init__(manager, "safestop")
+
+    @property
+    def is_on(self) -> bool:
+        return self.manager.safestop.enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self.manager.safestop.enabled = True
+        self.manager.async_schedule_save()
+        await self.manager.safestop.async_check()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.manager.safestop.enabled = False
+        self.manager.async_schedule_save()
+        await self.manager.safestop.async_check()

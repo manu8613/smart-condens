@@ -1,0 +1,209 @@
+"""Safety stop when the Tado Bridge is disconnected. Nothing here touches a bus."""
+
+from __future__ import annotations
+
+import json
+import time
+from types import SimpleNamespace
+
+import pytest
+from homeassistant.exceptions import HomeAssistantError
+
+from custom_components.smart_condens import const as c
+from custom_components.smart_condens import safestop as s
+
+SETMODE = {
+    "hcmode": {"value": "auto"},
+    "flowtempdesired": {"value": 55.0},
+    "hwctempdesired": {"value": 48.0},
+    "hwcflowtempdesired": {"value": 0.0},
+    "ign": {"value": None},
+    "disablehc": {"value": 0},
+    "disablehwctapping": {"value": 0},
+    "disablehwcload": {"value": 0},
+    "ign_1": {"value": None},
+    "remoteControlHcPump": {"value": 0},
+    "releaseBackup": {"value": 0},
+    "releaseCooling": {"value": 0},
+}
+
+
+def _fields(**changes):
+    data = json.loads(json.dumps(SETMODE))
+    data = {k: v for k, v in data.items() if not k.startswith("ign")}
+    for key, value in changes.items():
+        data[key] = {"value": value}
+    return s.parse_fields(json.dumps(data))
+
+
+def test_states():
+    assert s.is_down("off") and s.is_down("disconnected")
+    assert not s.is_down("unavailable") and not s.is_down("unknown")  # HA restart
+    assert not s.is_down(None) and not s.is_down("on")
+    assert s.is_up("on") and not s.is_up("off")
+
+
+def test_only_disablehc_changes():
+    fields = _fields()
+    stop = s.build_payload(fields, True)
+    assert stop == "auto;55.0;48.0;0.0;1;0;0;0;0;0"
+    assert s.build_payload(fields, False) == "auto;55.0;48.0;0.0;0;0;0;0;0;0"
+
+
+def test_flag_follows_how_ebusd_shows_it():
+    fields = _fields(disablehc="no")
+    assert s.build_payload(fields, True).split(";")[4] == "yes"
+
+
+@pytest.mark.parametrize(
+    "payload", ["", "not json", json.dumps({"hcmode": {"value": "auto"}}), "[]"]
+)
+def test_unrecognised_message_sends_nothing(payload):
+    fields = s.parse_fields(payload)
+    assert fields is None or s.build_payload(fields, True) is None
+
+
+def test_stopped_reads_the_flag():
+    assert s.stopped(_fields(disablehc=1)) is True
+    assert s.stopped(_fields(disablehc=0)) is False
+    assert s.stopped(_fields(disablehc="yes")) is True
+    assert s.stopped(None) is None
+
+
+def _manager(hass, bridge="binary_sensor.bridge", allow_write=True):
+    sent = []
+
+    async def send(text):
+        sent.append(text)
+
+    manager = SimpleNamespace(
+        hass=hass,
+        cfg={c.CONF_BRIDGE: bridge},
+        boiler=SimpleNamespace(base="ebusd/bai", allow_write=allow_write),
+        async_notify=lambda: None,
+        async_send=send,
+    )
+    manager.sent = sent
+    return manager
+
+
+def _stop(hass, **kw):
+    manager = _manager(hass, **kw)
+    stop = s.SafeStop(manager)
+    stop.sets: list[bool] = []
+
+    async def fake_set(on):
+        stop.sets.append(on)
+        return ("comprobado", True)
+
+    stop._set = fake_set
+    stop._start_timer = lambda: None
+    stop._stop_timer = lambda: None
+    return manager, stop
+
+
+async def test_off_by_default_never_stops(hass):
+    _, stop = _stop(hass)
+    hass.states.async_set("binary_sensor.bridge", "off")
+    stop._down_since = time.time() - 20 * 60
+    await stop.async_check()
+    assert stop.sets == [] and not stop.held
+
+
+async def test_waits_two_minutes_then_stops_then_releases(hass):
+    manager, stop = _stop(hass)
+    stop.enabled = True
+    hass.states.async_set("binary_sensor.bridge", "off")
+    await stop.async_check()
+    assert stop.sets == [] and "se parará" in stop.status and "15 min" in stop.status
+    stop._down_since = time.time() - 16 * 60
+    await stop.async_check()
+    assert stop.sets == [True] and stop.held
+    assert len(manager.sent) == 1
+    await stop.async_check()  # still down: says it again, quietly
+    assert stop.sets == [True, True] and len(manager.sent) == 1
+    hass.states.async_set("binary_sensor.bridge", "on")
+    await stop.async_check()
+    assert stop.held  # not yet a minute connected
+    stop._up_since = time.time() - 70
+    await stop.async_check()
+    assert stop.sets[-1] is False and not stop.held
+    assert len(manager.sent) == 2
+
+
+async def test_unavailable_bridge_never_stops(hass):
+    _, stop = _stop(hass)
+    stop.enabled = True
+    hass.states.async_set("binary_sensor.bridge", "unavailable")
+    stop._down_since = time.time() - 20 * 60
+    await stop.async_check()
+    assert stop.sets == []
+
+
+async def test_held_stop_is_kept_if_bridge_goes_unclear(hass):
+    _, stop = _stop(hass)
+    stop.enabled, stop.held, stop._held_since = True, True, time.time()
+    hass.states.async_set("binary_sensor.bridge", "unavailable")
+    await stop.async_check()
+    assert stop.held and stop.sets == []
+
+
+async def test_gives_up_after_six_hours(hass):
+    _, stop = _stop(hass)
+    stop.enabled, stop.held = True, True
+    stop._held_since = time.time() - 7 * 3600
+    hass.states.async_set("binary_sensor.bridge", "off")
+    stop._down_since = time.time() - 7 * 3600
+    await stop.async_check()
+    assert stop.sets == [False] and not stop.held
+
+
+async def test_turning_it_off_releases(hass):
+    _, stop = _stop(hass)
+    stop.enabled, stop.held, stop._held_since = False, True, time.time()
+    hass.states.async_set("binary_sensor.bridge", "off")
+    await stop.async_check()
+    assert stop.sets == [False] and not stop.held
+
+
+async def test_failure_is_reported_not_hidden(hass):
+    manager, stop = _stop(hass)
+    stop.enabled = True
+
+    async def broken(on):
+        raise HomeAssistantError("No se envía nada: sin SetMode")
+
+    stop._set = broken
+    hass.states.async_set("binary_sensor.bridge", "off")
+    stop._down_since = time.time() - 20 * 60
+    await stop.async_check()
+    assert not stop.held and "No se pudo parar" in stop.status
+    assert manager.sent
+
+
+async def test_write_disabled_sends_nothing(hass):
+    stop = s.SafeStop(_manager(hass, allow_write=False))
+    with pytest.raises(HomeAssistantError):
+        await stop._set(True)
+
+
+async def test_the_wait_can_be_chosen(hass):
+    _, stop = _stop(hass)
+    stop.enabled, stop.delay_minutes = True, 20
+    hass.states.async_set("binary_sensor.bridge", "off")
+    stop._down_since = time.time() - 16 * 60
+    await stop.async_check()
+    assert stop.sets == [] and not stop.held
+    stop._down_since = time.time() - 21 * 60
+    await stop.async_check()
+    assert stop.sets == [True]
+
+
+def test_delay_is_kept_within_limits_when_loaded(hass):
+    stop = s.SafeStop(_manager(hass))
+    stop.load({"enabled": True, "delay_minutes": 5000})
+    assert stop.delay_minutes == s.DELAY_MAX
+    stop.load({"delay_minutes": 0})
+    assert stop.delay_minutes == s.DELAY_MIN
+    stop.load({})
+    assert stop.delay_minutes == s.DELAY_DEFAULT

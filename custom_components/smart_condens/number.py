@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from homeassistant.components.number import NumberEntity, NumberMode
-from homeassistant.const import UnitOfTemperature
+from homeassistant.const import UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .boiler import PARAMS
 from .entity import SmartCondensEntity
 from .manager import Manager, SmartCondensConfigEntry
+from .safestop import DELAY_MAX, DELAY_MIN
 
 
 async def async_setup_entry(
@@ -18,7 +19,14 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     manager = entry.runtime_data
-    async_add_entities([FlowSetNumber(manager), NewFlowMaxNumber(manager)])
+    async_add_entities(
+        [
+            FlowSetNumber(manager),
+            NewFlowMaxNumber(manager),
+            SafeFlowNumber(manager),
+            SafeStopDelayNumber(manager),
+        ]
+    )
 
 
 class FlowSetNumber(SmartCondensEntity, NumberEntity):
@@ -64,3 +72,47 @@ class NewFlowMaxNumber(SmartCondensEntity, NumberEntity):
         self.manager.boiler.proposed["flow_max"] = f"{value:g}"
         # A different proposal invalidates what was prepared.
         self.manager.boiler.async_cancel()
+
+
+class SafeFlowNumber(SmartCondensEntity, NumberEntity):
+    """Max flow the menu proposes when communication is lost. Sends nothing."""
+
+    _attr_native_min_value = PARAMS["flow_max"].minimum
+    _attr_native_max_value = PARAMS["flow_max"].maximum
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+
+    def __init__(self, manager: Manager) -> None:
+        super().__init__(manager, "safe_flow")
+
+    @property
+    def native_value(self) -> float:
+        return float(self.manager.comms.safe_flow)
+
+    async def async_set_native_value(self, value: float) -> None:
+        self.manager.comms.safe_flow = int(value)
+        self.manager.async_notify()
+        self.manager.async_schedule_save()
+
+
+class SafeStopDelayNumber(SmartCondensEntity, NumberEntity):
+    """Minutes the Tado Bridge must stay disconnected before the heating is stopped."""
+
+    _attr_native_min_value = DELAY_MIN
+    _attr_native_max_value = DELAY_MAX
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+
+    def __init__(self, manager: Manager) -> None:
+        super().__init__(manager, "safestop_delay")
+
+    @property
+    def native_value(self) -> float:
+        return float(self.manager.safestop.delay_minutes)
+
+    async def async_set_native_value(self, value: float) -> None:
+        self.manager.safestop.delay_minutes = int(value)
+        self.manager.async_schedule_save()
+        await self.manager.safestop.async_check()

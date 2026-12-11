@@ -214,6 +214,22 @@
       },
       "bias": {
         "name": "Desfase natural"
+      },
+      "comms_issue": {
+        "name": "Comunicación Tado ↔ caldera",
+        "state": {
+          "ok": "Correcta",
+          "tado_silent": "El Tado no manda",
+          "not_followed": "La caldera no obedece",
+          "ebusd": "Sin datos de ebusd",
+          "unconfigured": "Sin configurar"
+        }
+      },
+      "comms_status": {
+        "name": "Estado de la comunicación"
+      },
+      "safestop_status": {
+        "name": "Estado de la parada de seguridad"
       }
     },
     "number": {
@@ -222,6 +238,12 @@
       },
       "new_flow_max": {
         "name": "Nuevo tope de ida"
+      },
+      "safe_flow": {
+        "name": "Tope de ida de seguridad"
+      },
+      "safestop_delay": {
+        "name": "Espera antes de parar (minutos)"
       }
     },
     "select": {
@@ -235,6 +257,16 @@
           "observe": "Observar",
           "auto": "Automático"
         }
+      },
+      "comms_action": {
+        "name": "Si falla la comunicación",
+        "state": {
+          "warn": "Solo avisar",
+          "safe": "Preparar valores de seguridad"
+        }
+      },
+      "safe_pump": {
+        "name": "Bomba de seguridad"
       }
     },
     "button": {
@@ -255,11 +287,26 @@
       },
       "cancel_change": {
         "name": "Cancelar cambio"
+      },
+      "comms_apply": {
+        "name": "Preparar valores de seguridad"
+      },
+      "safestop_test": {
+        "name": "Probar parada sin enviar"
+      },
+      "safestop_now": {
+        "name": "Parar calefacción ahora"
+      },
+      "safestop_release": {
+        "name": "Soltar la parada"
       }
     },
     "switch": {
       "offset_auto": {
         "name": "Ajustar desfase"
+      },
+      "safestop": {
+        "name": "Parada de seguridad automática"
       }
     }
   }
