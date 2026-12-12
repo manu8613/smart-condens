@@ -1,5 +1,11 @@
 # Cambios
 
+## [0.7.1] - 2026-12-12
+
+- Parada de seguridad: la lectura de `SetMode` acepta los dos estilos de ebusd (un JSON en el tema del mensaje, o un tema por campo) y usa el orden de campos de ebusd-configuration; antes solo entendía el JSON.
+- Cuando no puede leer `SetMode`, el estado dice qué ha visto (nada, solo algunos campos, o un mensaje que no reconoce) y «Probar sin enviar» lo muestra.
+- Tras un fallo reintenta cada 5 minutos como mucho y avisa una sola vez por episodio.
+
 ## [0.7.0] - 2026-12-11
 
 - Apartado «Comunicación» en la pestaña «Ajustar caldera»: vigila la orden que el Tado manda por ebusd y la que la caldera aplica. Avisa si el Tado no manda nada en 15 minutos, si la caldera no aplica lo pedido (más de 5 °C de diferencia durante 10 minutos, contando el tope d.71) o si ebusd no da datos durante 5 minutos, y avisa cuando se restablece.

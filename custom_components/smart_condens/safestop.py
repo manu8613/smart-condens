@@ -34,6 +34,21 @@ _LOGGER = logging.getLogger(__name__)
 
 MESSAGE = "SetMode"
 FIELD = "disablehc"
+# Fields of SetMode in the order ebusd-configuration defines them (hcmode_inc.tsp),
+# without the two ignored ones. A write needs all of them, in this order.
+ORDER = (
+    "hcmode",
+    "flowtempdesired",
+    "hwctempdesired",
+    "hwcflowtempdesired",
+    "disablehc",
+    "disablehwctapping",
+    "disablehwcload",
+    "remoteControlHcPump",
+    "releaseBackup",
+    "releaseCooling",
+)
+RETRY_SECONDS = 300  # after a failure, wait this long before trying again
 DOWN_STATES = {"off", "disconnected"}  # unavailable/unknown never stop the boiler
 UP_STATES = {"on", "connected"}
 DELAY_DEFAULT = 15  # minutes disconnected before stopping; the user can change it
@@ -74,6 +89,24 @@ def parse_fields(payload: str) -> dict[str, Any] | None:
     return fields
 
 
+def assemble(messages: dict[str, str]) -> dict[str, Any] | None:
+    """Fields of SetMode from what ebusd published, in either of its two styles:
+    one JSON on the message topic (key ""), or one topic per field."""
+    whole = messages.get("")
+    if whole:
+        fields = parse_fields(whole)
+        if fields is not None:
+            return fields
+    lowered = {k.lower(): v for k, v in messages.items() if k}
+    found: dict[str, Any] = {}
+    for name in ORDER:
+        value = lowered.get(name.lower())
+        if value is None or value.strip() == "":
+            return None
+        found[name] = value.strip()
+    return found
+
+
 def flag(sample: Any, on: bool) -> str:
     """The flag written the same way ebusd shows it."""
     if isinstance(sample, str) and sample.lower() in ("yes", "no"):
@@ -105,6 +138,9 @@ class SafeStop:
         self.held = False
         self.status = "Apagada"
         self.log: list[str] = []
+        self.diagnosis = ""
+        self._failed_at: float | None = None
+        self._failure_told = False
         self._down_since: float | None = None
         self._up_since: float | None = None
         self._held_since = 0.0
@@ -128,40 +164,61 @@ class SafeStop:
         _LOGGER.warning("Parada de seguridad: %s", text)
 
     # -- ebusd ---------------------------------------------------------------
-    async def _request(self, action: str, payload: str = "") -> str | None:
+    async def _send_set(self, payload: str) -> None:
         from homeassistant.components import mqtt
 
-        boiler = self.manager.boiler
-        if not await mqtt.async_wait_for_mqtt_client(self.manager.hass):
+        topic = f"{self.manager.boiler.base}/{MESSAGE}/set"
+        await mqtt.async_publish(self.manager.hass, topic, payload)
+
+    async def _read(self) -> dict[str, Any] | None:
+        """Ask for SetMode and wait for ebusd to publish all of it."""
+        from homeassistant.components import mqtt
+
+        hass = self.manager.hass
+        if not await mqtt.async_wait_for_mqtt_client(hass):
             raise HomeAssistantError("MQTT no está disponible en Home Assistant")
-        topic = f"{boiler.base}/{MESSAGE}"
-        answer: asyncio.Future[str] = self.manager.hass.loop.create_future()
+        topic = f"{self.manager.boiler.base}/{MESSAGE}"
+        seen: dict[str, str] = {}
 
         @callback
         def _received(msg: Any) -> None:
-            if not msg.retain and not answer.done():
-                answer.set_result(str(msg.payload))
+            name = str(msg.topic)[len(topic) :].strip("/")
+            if name in ("get", "set") or str(msg.payload) == "":
+                return
+            seen[name] = str(msg.payload)
 
-        subscribed = asyncio.Event()
-        unsubscribe = await mqtt.async_subscribe(self.manager.hass, topic, _received)
-        stop_waiting = mqtt.async_on_subscribe_done(
-            self.manager.hass, topic, 0, subscribed.set
-        )
+        unsubscribe = [
+            await mqtt.async_subscribe(hass, topic, _received),
+            await mqtt.async_subscribe(hass, f"{topic}/+", _received),
+        ]
         try:
-            async with asyncio.timeout(READ_TIMEOUT):
-                await subscribed.wait()
-            await mqtt.async_publish(self.manager.hass, f"{topic}/{action}", payload)
-            async with asyncio.timeout(READ_TIMEOUT):
-                return await answer
-        except TimeoutError:
-            return None
+            await asyncio.sleep(1)  # retained values arrive straight away
+            await mqtt.async_publish(hass, f"{topic}/get", "")
+            for _ in range(READ_TIMEOUT * 2):
+                fields = assemble(seen)
+                if fields is not None:
+                    self.diagnosis = "ebusd da SetMode completo"
+                    return fields
+                await asyncio.sleep(0.5)
         finally:
-            stop_waiting()
-            unsubscribe()
+            for cancel in unsubscribe:
+                cancel()
+        self.diagnosis = self._diagnose(topic, seen)
+        return None
 
-    async def _read(self) -> dict[str, Any] | None:
-        raw = await self._request("get")
-        return None if raw is None else parse_fields(raw)
+    @staticmethod
+    def _diagnose(topic: str, seen: dict[str, str]) -> str:
+        if not seen:
+            return (
+                f"ebusd no ha publicado nada en {topic} ni en {topic}/… en "
+                f"{READ_TIMEOUT} s (SetMode es pasivo: puede no publicarse hasta que "
+                "el Tado lo mande, o su tema no es este)"
+            )
+        names = ", ".join(sorted(k or "(mensaje)" for k in seen))
+        missing = [n for n in ORDER if n.lower() not in {k.lower() for k in seen}]
+        if "" in seen:
+            return f"Llega un mensaje que no se reconoce: {seen[''][:200]}"
+        return f"Llegan solo estos campos: {names}. Faltan: {', '.join(missing)}"
 
     async def _set(self, stop: bool) -> tuple[str, bool | None]:
         """Send SetMode with disablehc changed. Returns (text, confirmed)."""
@@ -174,12 +231,11 @@ class SafeStop:
         payload = None if fields is None else build_payload(fields, stop)
         if fields is None or payload is None:
             raise HomeAssistantError(
-                "No se envía nada: ebusd no da «SetMode» completo en JSON "
-                "(hace falta su mensaje con todos los campos)"
+                "No se envía nada: " + (self.diagnosis or "ebusd no da «SetMode»")
             )
         if stopped(fields) is stop:
             return ("ya estaba así", True)
-        await self._request("set", payload)
+        await self._send_set(payload)
         await asyncio.sleep(SETTLE_SECONDS)
         after = await self._read()
         if stopped(after) is stop:
@@ -194,7 +250,7 @@ class SafeStop:
         fields = await self._read()
         payload = None if fields is None else build_payload(fields, True)
         if payload is None:
-            self.status = "Prueba: ebusd no da «SetMode» completo; no se podría parar"
+            self.status = f"Prueba: no se podría parar. {self.diagnosis}"
         else:
             self.status = f"Prueba, no se ha enviado nada. Se enviaría: {payload}"
         self._add_log(self.status)
@@ -234,6 +290,8 @@ class SafeStop:
                         "Bridge desconectado: se parará la calefacción en "
                         f"{wait / 60:.0f} min si no vuelve"
                     )
+                elif self._failed_at and now - self._failed_at < RETRY_SECONDS:
+                    pass  # failed a moment ago: do not hammer the bus
                 else:
                     await self._stop("Bridge de Tado desconectado")
             elif now - self._held_since > MAX_HOLD_SECONDS:
@@ -242,6 +300,8 @@ class SafeStop:
                 await self._stop("Bridge sigue desconectado", quiet=True)
         else:
             self._down_since = None
+            self._failed_at = None
+            self._failure_told = False
             if self.held and is_up(value):
                 self._up_since = self._up_since or now
                 if now - self._up_since >= UP_SECONDS:
@@ -257,7 +317,9 @@ class SafeStop:
             text, _ = await self._set(True)
         except HomeAssistantError as err:
             self.status = f"No se pudo parar: {err}"
-            if not quiet:
+            self._failed_at = time.time()
+            if not quiet and not self._failure_told:
+                self._failure_told = True
                 self._add_log(self.status)
                 await self._tell(self.status)
             return
