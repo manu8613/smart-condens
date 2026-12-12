@@ -207,3 +207,63 @@ def test_delay_is_kept_within_limits_when_loaded(hass):
     assert stop.delay_minutes == s.DELAY_MIN
     stop.load({})
     assert stop.delay_minutes == s.DELAY_DEFAULT
+
+
+def test_assemble_from_one_json_message():
+    whole = json.dumps({k: v for k, v in SETMODE.items() if not k.startswith("ign")})
+    fields = s.assemble({"": whole})
+    assert s.build_payload(fields, True) == "auto;55.0;48.0;0.0;1;0;0;0;0;0"
+
+
+def test_assemble_from_one_topic_per_field():
+    topics = {
+        "hcmode": "auto",
+        "flowtempdesired": "55",
+        "hwctempdesired": "48",
+        "hwcflowtempdesired": "0",
+        "disablehc": "no",
+        "disablehwctapping": "no",
+        "disablehwcload": "no",
+        "remotecontrolhcpump": "no",
+        "releasebackup": "no",
+        "releasecooling": "no",
+    }
+    fields = s.assemble(topics)
+    assert fields is not None and list(fields) == list(s.ORDER)
+    assert s.build_payload(fields, True) == "auto;55;48;0;yes;no;no;no;no;no"
+    assert s.stopped(fields) is False
+
+
+def test_assemble_needs_every_field():
+    topics = {"hcmode": "auto", "flowtempdesired": "55", "disablehc": "no"}
+    assert s.assemble(topics) is None
+    assert s.assemble({}) is None
+    assert s.assemble({"": "no es json"}) is None
+
+
+def test_diagnosis_says_what_is_missing():
+    text = s.SafeStop._diagnose("ebusd/bai/SetMode", {})
+    assert "no ha publicado nada" in text
+    text = s.SafeStop._diagnose("ebusd/bai/SetMode", {"hcmode": "auto"})
+    assert "Faltan" in text and "disablehc" in text
+
+
+async def test_a_failed_stop_is_not_repeated_every_check(hass):
+    manager, stop = _stop(hass)
+    stop.enabled = True
+    calls = []
+
+    async def broken(on):
+        calls.append(on)
+        raise HomeAssistantError("No se envía nada: sin datos")
+
+    stop._set = broken
+    hass.states.async_set("binary_sensor.bridge", "off")
+    stop._down_since = time.time() - 20 * 60
+    await stop.async_check()
+    await stop.async_check()
+    await stop.async_check()
+    assert len(calls) == 1 and len(manager.sent) == 1
+    stop._failed_at = time.time() - 6 * 60  # five minutes passed: try once more
+    await stop.async_check()
+    assert len(calls) == 2 and len(manager.sent) == 1  # told only once
