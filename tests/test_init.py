@@ -213,6 +213,7 @@ async def test_dashboard_only_refers_to_real_entities(hass):
         "gas",
         "desfase",
         "caldera",
+        "esnifador",
     ]
     assert "smart-condens" in hass.data["lovelace"].dashboards
 
