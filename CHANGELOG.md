@@ -1,5 +1,9 @@
 # Cambios
 
+## [0.8.1] - 2026-12-12
+
+- Parada de seguridad: acepta el `SetMode` que de verdad publica ebusd, con `hwcflowtempdesired` en `null` (sin valor). Antes lo daba por «mensaje que no se reconoce» y no podía parar. Los campos sin valor se escriben como `-` (el valor de reemplazo de ebusd), de modo que la caldera recibe el mismo byte que ya tenía; solo cambia `disablehc`. Si la caldera no acepta el `-`, la relectura lo detecta y no lo da por bueno.
+
 ## [0.8.0] - 2026-12-12
 
 - Pestaña «Esnifador» (`sniffer.py`): solo escucha, no envía nada al bus, a ebusd ni al Bridge. Tabla en vivo, con filtro (todo / lo que manda el Tado / errores de ebusd / Bridge y red), de: los cambios que el Tado hace en `SetMode` (vía MQTT de ebusd), los avisos de ebusd (señal del bus perdida, reinicio, y líneas de su registro con arbitraje, tiempos agotados, errores o colisiones) y las caídas del Bridge. Debajo, un resumen de todos los mensajes que publica ebusd (veces, último valor, cuándo se vio y cuándo cambió).

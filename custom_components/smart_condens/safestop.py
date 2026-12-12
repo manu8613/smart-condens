@@ -48,6 +48,9 @@ ORDER = (
     "releaseBackup",
     "releaseCooling",
 )
+# Fields ebusd may show as null (no value set); written back as "-", its way to
+# say "replacement value", so the boiler gets the same byte it already had.
+NULLABLE = {"hwcflowtempdesired", "hwctempdesired"}
 RETRY_SECONDS = 300  # after a failure, wait this long before trying again
 DOWN_STATES = {"off", "disconnected"}  # unavailable/unknown never stop the boiler
 UP_STATES = {"on", "connected"}
@@ -83,7 +86,9 @@ def parse_fields(payload: str) -> dict[str, Any] | None:
     fields: dict[str, Any] = {}
     for name, item in data.items():
         value = item.get("value") if isinstance(item, dict) else item
-        if isinstance(value, (dict, list)) or value is None:
+        if isinstance(value, (dict, list)):
+            return None
+        if value is None and name not in NULLABLE and not name.startswith("ign"):
             return None
         fields[name] = value
     return fields
@@ -120,7 +125,10 @@ def build_payload(fields: dict[str, Any], stop: bool) -> str | None:
     if len(names) < 5 or FIELD not in names:
         return None
     return ";".join(
-        flag(fields[n], stop) if n == FIELD else str(fields[n]) for n in names
+        flag(fields[n], stop)
+        if n == FIELD
+        else ("-" if fields[n] is None else str(fields[n]))
+        for n in names
     )
 
 
