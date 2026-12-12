@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
@@ -197,8 +198,13 @@ class Sniffer:
         from homeassistant.components import mqtt
 
         root = self.manager.boiler.base.split("/")[0]
+        loaded = [
+            e
+            for e in self.manager.hass.config_entries.async_entries("mqtt")
+            if e.state is ConfigEntryState.LOADED
+        ]
         try:
-            if await mqtt.async_wait_for_mqtt_client(self.manager.hass):
+            if loaded and await mqtt.async_wait_for_mqtt_client(self.manager.hass):
                 self._unsub.append(
                     await mqtt.async_subscribe(
                         self.manager.hass, f"{root}/#", self._on_message
