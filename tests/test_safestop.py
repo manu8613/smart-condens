@@ -267,3 +267,27 @@ async def test_a_failed_stop_is_not_repeated_every_check(hass):
     stop._failed_at = time.time() - 6 * 60  # five minutes passed: try once more
     await stop.async_check()
     assert len(calls) == 2 and len(manager.sent) == 1  # told only once
+
+
+def test_null_hwcflowtempdesired_is_accepted_and_written_back_as_dash():
+    raw = {
+        "hcmode": {"value": "auto"},
+        "flowtempdesired": {"value": 67.5},
+        "hwctempdesired": {"value": 47.0},
+        "hwcflowtempdesired": {"value": None},
+        "disablehc": {"value": 0},
+        "disablehwctapping": {"value": 0},
+        "disablehwcload": {"value": 0},
+        "remoteControlHcPump": {"value": 0},
+        "releaseBackup": {"value": 0},
+        "releaseCooling": {"value": 0},
+    }
+    fields = s.parse_fields(json.dumps(raw))
+    assert fields is not None
+    assert s.build_payload(fields, True) == "auto;67.5;47.0;-;1;0;0;0;0;0"
+    assert s.stopped(fields) is False
+
+
+def test_null_in_a_core_field_is_still_refused():
+    raw = {"hcmode": {"value": None}, "disablehc": {"value": 0}}
+    assert s.parse_fields(json.dumps(raw)) is None
