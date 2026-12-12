@@ -69,6 +69,8 @@ def main_schema() -> vol.Schema:
                 "binary_sensor", "sensor", "switch", "button", "update"
             ),
             vol.Optional(c.CONF_NOTIFY): selector.TextSelector(),
+            vol.Optional(c.CONF_BRIDGE_HOST): selector.TextSelector(),
+            vol.Optional(c.CONF_EBUSD_ADDON): selector.TextSelector(),
             vol.Optional(c.CONF_MQTT_TOPIC, default="ebusd"): selector.TextSelector(),
             vol.Optional(c.CONF_CIRCUIT, default="bai"): selector.TextSelector(),
         }

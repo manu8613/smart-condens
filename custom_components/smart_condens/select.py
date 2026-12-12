@@ -11,6 +11,7 @@ from .comms import ACTIONS
 from .entity import SmartCondensEntity
 from .manager import Manager, SmartCondensConfigEntry
 from .offsets import MODES
+from .sniffer import FILTERS
 
 
 async def async_setup_entry(
@@ -25,6 +26,7 @@ async def async_setup_entry(
             OffsetModeSelect(manager),
             CommsActionSelect(manager),
             SafePumpSelect(manager),
+            SnifferFilterSelect(manager),
         ]
     )
 
@@ -88,5 +90,22 @@ class SafePumpSelect(SmartCondensEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         self.manager.comms.safe_pump = option
+        self.manager.async_notify()
+        self.manager.async_schedule_save()
+
+
+class SnifferFilterSelect(SmartCondensEntity, SelectEntity):
+    """Which rows the sniffer table shows."""
+
+    def __init__(self, manager: Manager) -> None:
+        super().__init__(manager, "sniffer_filter")
+        self._attr_options = list(FILTERS)
+
+    @property
+    def current_option(self) -> str:
+        return self.manager.sniffer.filter
+
+    async def async_select_option(self, option: str) -> None:
+        self.manager.sniffer.filter = option
         self.manager.async_notify()
         self.manager.async_schedule_save()

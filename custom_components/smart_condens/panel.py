@@ -29,6 +29,8 @@ HOUSE_KEYS = {
     "safestop": "switch",
     "safestop_delay": "number",
     "safestop_status": "sensor",
+    "sniffer_status": "sensor",
+    "sniffer_filter": "select",
     "safestop_test": "button",
     "safestop_now": "button",
     "safestop_release": "button",
@@ -790,6 +792,48 @@ def build_panel(
     boiler.append(_section("Comunicación", "mdi:lan-connect", comms_cards))
     boiler.append(_section("Parada de seguridad", "mdi:shield-off", stop_cards))
 
+    sniff = house["sniffer_status"]
+    sniffer_cards: list[dict[str, Any]] = [
+        _markdown(
+            "👂 **Solo escucha.** No envía nada al bus ni a la caldera. Recoge lo que "
+            "el Tado cambia en la caldera (vía ebusd), los avisos de ebusd (señal "
+            "perdida, arbitraje, tiempos agotados, reinicios) y, cuando el Bridge se "
+            "desconecta, comprueba la red. Si los avisos de ebusd coinciden con las "
+            "caídas del Bridge, se pisan en el bus."
+        ),
+        _markdown(f"**{_show(sniff)}**"),
+        _full(
+            {
+                "type": "entities",
+                "entities": [{"entity": house["sniffer_filter"], "name": "Mostrar"}],
+            }
+        ),
+        _markdown(
+            "| Hora | Tipo | Mensaje | Detalle |\n|---|---|---|---|\n"
+            f"{{% for r in state_attr('{sniff}','table') or [] %}}"
+            "| {{ r.hora }} | {{ r.tipo }} | {{ r.mensaje }} | {{ r.detalle }} |\n"
+            "{% endfor %}"
+        ),
+    ]
+    summary_cards: list[dict[str, Any]] = [
+        _markdown(
+            "Todo lo que ebusd publica, el más reciente primero. *Último cambio* "
+            "dice cuánto hace que el valor es distinto.\n\n"
+            "| Mensaje | Origen | Veces | Último valor | Visto hace | Cambió hace |\n"
+            "|---|---|---|---|---|---|\n"
+            f"{{% for r in state_attr('{sniff}','summary') or [] %}}"
+            "| {{ r.mensaje }} | {{ r.origen }} | {{ r.veces }} | {{ r.ultimo }} | "
+            "{{ r.visto }} | {{ r.cambio }} |\n"
+            "{% endfor %}"
+            f"{{% if state_attr('{sniff}','logs') %}}\n⚠️ {{{{ state_attr('{sniff}','logs') }}}}"
+            "{% endif %}"
+        ),
+    ]
+    sniffer_view = [
+        _section("Esnifador", "mdi:ear-hearing", sniffer_cards, 2),
+        _section("Mensajes de ebusd", "mdi:table", summary_cards, 2),
+    ]
+
     def view(title: str, path: str, icon: str, sections: list) -> dict[str, Any]:
         return {
             "title": title,
@@ -818,5 +862,6 @@ def build_panel(
                 _offset_view(house, rooms),
             ),
             view("Ajustar caldera", "caldera", "mdi:tune-vertical", boiler),
+            view("Esnifador", "esnifador", "mdi:ear-hearing", sniffer_view),
         ]
     }

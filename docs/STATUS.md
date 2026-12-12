@@ -1,6 +1,6 @@
 # Estado
 
-**Versión:** 0.7.1, en PR (sin fusionar). La 0.7.0 está en `main` y publicada.
+**Versión:** 0.8.0, en PR sobre el PR de la 0.7.1 (sin fusionar). La 0.7.0 está en `main` y publicada.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
@@ -15,6 +15,7 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Marcadores sin dato (0.4.1) comprobados en ese Home Assistant.
 
 ## Sin comprobar
+- Esnifador (`sniffer.py`): probado con mensajes simulados, no con ebusd ni el Tado reales. Pendiente de ver: qué mensajes publica de verdad ebusd (su publicación está filtrada y `SetMode` es pasivo), si el add-on deja leer su registro (`/addons/<id>/logs` con el token de Supervisor) y si el ping está disponible en el contenedor de Home Assistant. Solo lee: no hay ninguna publicación MQTT en el módulo (lo comprueba una prueba).
 - Comunicación (`comms.py`): probada con un gestor simulado, no en un Home Assistant 2026.11 ni con la caldera. Los tiempos (15 min de silencio, 5 °C durante 10 min) son una primera estimación: hay que mirar con qué frecuencia refresca ebusd la consigna del Tado antes de fiarse del aviso.
 - Parada de seguridad (`safestop.py`): escribe `SetMode` con solo `disablehc` cambiado (definición en ebusd-configuration, `hcmode_inc.tsp`). Es la única excepción a la regla de confirmar de `CLAUDE.md`, autorizada por el propietario (11/12/2026); espera configurable (15 min por defecto). Primer uso real (11-12/12): no envió nada porque no pudo leer `SetMode`; la 0.7.1 acepta los dos formatos y dice qué ve. Sigue sin comprobar si ebusd publica `SetMode` (es pasivo), el formato exacto y si el receptor del Tado lo pisa. Orden seguro: «Probar sin enviar», «Parar ahora» un minuto mirando la caldera, y solo entonces activarla.
 - Curva (`curve.py`) y aviso del Bridge (`bridge.py`): probadas con un gestor simulado, no cargadas en un Home Assistant 2026.11 ni con una caldera real. La curva solo propone; el cambio sigue el paso preparar + confirmar de `boiler.py`.

@@ -141,6 +141,15 @@ HOUSE: tuple[Description, ...] = (
         extra=lambda m: {"held": m.safestop.held, "log": list(m.safestop.log)},
     ),
     Description(
+        key="sniffer_status",
+        value=lambda m: m.sniffer.status()[:255],
+        extra=lambda m: {
+            "table": m.sniffer.table(),
+            "summary": m.sniffer.summary(),
+            "logs": m.sniffer.logs_note,
+        },
+    ),
+    Description(
         key="boiler_status",
         value=lambda m: m.boiler.status[:255],
         extra=lambda m: {"log": list(m.boiler.log)},

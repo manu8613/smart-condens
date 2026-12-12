@@ -1,5 +1,11 @@
 # Cambios
 
+## [0.8.0] - 2026-12-12
+
+- Pestaña «Esnifador» (`sniffer.py`): solo escucha, no envía nada al bus, a ebusd ni al Bridge. Tabla en vivo, con filtro (todo / lo que manda el Tado / errores de ebusd / Bridge y red), de: los cambios que el Tado hace en `SetMode` (vía MQTT de ebusd), los avisos de ebusd (señal del bus perdida, reinicio, y líneas de su registro con arbitraje, tiempos agotados, errores o colisiones) y las caídas del Bridge. Debajo, un resumen de todos los mensajes que publica ebusd (veces, último valor, cuándo se vio y cuándo cambió).
+- Cuando el Bridge pasa a «desconectado», anota cuántos avisos de ebusd hubo en los 5 minutos anteriores y comprueba la red a los 30 s y a los 5 min: ping al Bridge, internet y nube de Tado, con una lectura en palabras de dónde está el fallo.
+- Dos opciones nuevas, ambas opcionales: IP o nombre del Bridge (para el ping) y identificador del add-on de ebusd (para leer sus avisos). Sin ellas el esnifador sigue con MQTT y sin ping.
+
 ## [0.7.1] - 2026-12-12
 
 - Parada de seguridad: la lectura de `SetMode` acepta los dos estilos de ebusd (un JSON en el tema del mensaje, o un tema por campo) y usa el orden de campos de ebusd-configuration; antes solo entendía el JSON.

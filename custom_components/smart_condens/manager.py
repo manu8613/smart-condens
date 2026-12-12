@@ -38,6 +38,7 @@ from .comms import Comms
 from .curve import Curve
 from .offsets import Offsets
 from .safestop import SafeStop
+from .sniffer import Sniffer
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -115,6 +116,7 @@ class Manager:
         self.bridge = BridgeWatch(self)
         self.comms = Comms(self)
         self.safestop = SafeStop(self)
+        self.sniffer = Sniffer(self)
 
     # --- storage and listeners -------------------------------------------------
     async def async_load(self) -> None:
@@ -131,6 +133,7 @@ class Manager:
         self.curve.load(data.get("curve", {}))
         self.comms.load(data.get("comms", {}))
         self.safestop.load(data.get("safestop", {}))
+        self.sniffer.load(data.get("sniffer", {}))
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -143,6 +146,7 @@ class Manager:
             "curve": self.curve.as_dict(),
             "comms": self.comms.as_dict(),
             "safestop": self.safestop.as_dict(),
+            "sniffer": self.sniffer.as_dict(),
         }
 
     async def async_save(self) -> None:
@@ -185,6 +189,9 @@ class Manager:
                 room.get(c.CONF_DEMAND),
             }
         unload = self.entry.async_on_unload
+        self.entry.async_create_task(
+            self.hass, self.sniffer.async_start(), "smart_condens_sniffer"
+        )
         unload(
             async_track_state_change_event(
                 self.hass, [e for e in watched if e], self._changed
@@ -392,6 +399,8 @@ class Manager:
                 self.hass, self.comms.async_check(), "smart_condens_comms"
             )
         if event.data.get("entity_id") == self.cfg.get(c.CONF_BRIDGE):
+            new = event.data.get("new_state")
+            self.sniffer.bridge_changed(None if new is None else new.state)
             self.entry.async_create_task(
                 self.hass, self.bridge.async_check(), "smart_condens_bridge"
             )

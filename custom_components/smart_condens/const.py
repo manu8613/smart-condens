@@ -28,6 +28,8 @@ CONF_CIRCUIT = "ebusd_circuit"
 CONF_CURVE = "weather_curve"
 CONF_BRIDGE = "bridge_entity"
 CONF_NOTIFY = "notify_service"
+CONF_BRIDGE_HOST = "bridge_host"
+CONF_EBUSD_ADDON = "ebusd_addon"
 
 SUBENTRY_ROOM = "room"
 CONF_ROOMS = "rooms"
