@@ -25,6 +25,8 @@
           "weather_curve": "Propose the max flow from the outdoor temperature (curve; you confirm)",
           "bridge_entity": "Tado Bridge entity to warn when it stops answering (optional)",
           "notify_service": "Notify service, e.g. notify.mobile (optional)",
+          "bridge_host": "Tado Bridge IP or name, to check the network when it drops (optional)",
+          "ebusd_addon": "ebusd add-on slug (to read its warnings; optional)",
           "ebusd_topic": "ebusd MQTT topic",
           "ebusd_circuit": "Boiler circuit in ebusd"
         }
@@ -82,6 +84,8 @@
           "weather_curve": "Propose the max flow from the outdoor temperature (curve; you confirm)",
           "bridge_entity": "Tado Bridge entity to warn when it stops answering (optional)",
           "notify_service": "Notify service, e.g. notify.mobile (optional)",
+          "bridge_host": "Tado Bridge IP or name, to check the network when it drops (optional)",
+          "ebusd_addon": "ebusd add-on slug (to read its warnings; optional)",
           "ebusd_topic": "ebusd MQTT topic",
           "ebusd_circuit": "Boiler circuit in ebusd"
         }
@@ -230,6 +234,9 @@
       },
       "safestop_status": {
         "name": "Safety stop status"
+      },
+      "sniffer_status": {
+        "name": "Bus and Bridge sniffer"
       }
     },
     "number": {
@@ -267,6 +274,15 @@
       },
       "safe_pump": {
         "name": "Safe pump setting"
+      },
+      "sniffer_filter": {
+        "name": "What the sniffer shows",
+        "state": {
+          "all": "Everything",
+          "tado": "What the Tado sends",
+          "errors": "ebusd errors",
+          "network": "Bridge and network"
+        }
       }
     },
     "button": {

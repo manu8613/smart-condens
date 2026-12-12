@@ -25,6 +25,8 @@
           "weather_curve": "Proponer el tope de ida según el tiempo exterior (curva; tú confirmas)",
           "bridge_entity": "Entidad del Bridge de Tado para avisar si pierde la comunicación (opcional)",
           "notify_service": "Servicio de aviso, por ejemplo notify.movil (opcional)",
+          "bridge_host": "IP o nombre del Bridge de Tado, para comprobar la red cuando se desconecta (opcional)",
+          "ebusd_addon": "Identificador del add-on de ebusd (para leer sus avisos; opcional)",
           "ebusd_topic": "Tema MQTT de ebusd",
           "ebusd_circuit": "Circuito de la caldera en ebusd"
         }
@@ -82,6 +84,8 @@
           "weather_curve": "Proponer el tope de ida según el tiempo exterior (curva; tú confirmas)",
           "bridge_entity": "Entidad del Bridge de Tado para avisar si pierde la comunicación (opcional)",
           "notify_service": "Servicio de aviso, por ejemplo notify.movil (opcional)",
+          "bridge_host": "IP o nombre del Bridge de Tado, para comprobar la red cuando se desconecta (opcional)",
+          "ebusd_addon": "Identificador del add-on de ebusd (para leer sus avisos; opcional)",
           "ebusd_topic": "Tema MQTT de ebusd",
           "ebusd_circuit": "Circuito de la caldera en ebusd"
         }
@@ -230,6 +234,9 @@
       },
       "safestop_status": {
         "name": "Estado de la parada de seguridad"
+      },
+      "sniffer_status": {
+        "name": "Esnifador del bus y del Bridge"
       }
     },
     "number": {
@@ -267,6 +274,15 @@
       },
       "safe_pump": {
         "name": "Bomba de seguridad"
+      },
+      "sniffer_filter": {
+        "name": "Qué muestra el esnifador",
+        "state": {
+          "all": "Todo",
+          "tado": "Lo que manda el Tado",
+          "errors": "Errores de ebusd",
+          "network": "Bridge y red"
+        }
       }
     },
     "button": {
