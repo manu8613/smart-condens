@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfTemperature
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
@@ -479,6 +480,17 @@ class Offsets:
         self.mode = mode
         await self.async_step(tick=False)
 
+    async def async_adjust_now(self) -> None:
+        """The button: look at every room now and write what is needed without
+        waiting for the 10-20 minutes between changes. Only in Automatic, and it
+        keeps every other guard: limits, daily writes, and waiting for the last
+        change to show on the reading."""
+        if self.mode != MODE_AUTO:
+            raise HomeAssistantError(
+                "«Ajustar ahora» solo funciona con el modo en Automático"
+            )
+        await self.async_step(tick=True, force=True)
+
     async def async_set_enabled(self, sid: str, enabled: bool) -> None:
         mem = self.memory[sid]
         mem.enabled = enabled
@@ -493,8 +505,9 @@ class Offsets:
                 await self._restore(mem)
 
     # --- the loop ---------------------------------------------------------------
-    async def async_step(self, tick: bool = True) -> None:
-        """Look at every room. Corrections are only written on the periodic tick."""
+    async def async_step(self, tick: bool = True, force: bool = False) -> None:
+        """Look at every room. Corrections are only written on the periodic tick,
+        or at once when `force` is set (the button)."""
         async with self._lock:
             for item in list(self.orphans):
                 if await async_write(
@@ -503,7 +516,7 @@ class Offsets:
                     self.orphans.remove(item)
             for sid in self.manager.rooms:
                 self.proposed[sid] = None
-                self.status[sid] = await self._room(sid, tick)
+                self.status[sid] = await self._room(sid, tick, force)
         self.manager.async_notify()
         self.manager.async_schedule_save()
 
@@ -521,7 +534,7 @@ class Offsets:
         await self.manager.async_save()
         return True
 
-    async def _room(self, sid: str, tick: bool) -> str:
+    async def _room(self, sid: str, tick: bool, force: bool = False) -> str:
         mem = self.memory[sid]
         now = dt_util.utcnow().timestamp()
         today = dt_util.now().date().isoformat()
@@ -597,7 +610,7 @@ class Offsets:
             return step.status
         if self.mode != MODE_AUTO:
             return PROPOSAL
-        if not step.due or not tick:
+        if not (step.due or force) or not tick:
             return step.status
         result = await self._change(mem, valve, step.value, reading, now)
         if result == CORRECTED:

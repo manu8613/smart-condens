@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
@@ -408,3 +409,30 @@ async def test_blocked_valve_is_tried_again_next_day(hass, freezer):
     await later(24 * 60)
     assert len(house.writes) > done
     assert not manager.offsets.memory[rooms["Tado"]].blocked
+
+
+async def _press_now(hass, entry):
+    entity = er.async_get(hass).async_get_entity_id(
+        "button", c.DOMAIN, f"{entry.entry_id}_offset_now"
+    )
+    await hass.services.async_call(
+        "button", "press", {"entity_id": entity}, blocking=True
+    )
+
+
+async def test_adjust_now_writes_at_once_and_keeps_the_other_guards(hass, freezer):
+    entry, manager, house, rooms, _later = await _setup(hass, freezer)
+    await _select(hass, entry, "auto")
+    assert house.writes == []  # waiting for the periodic tick
+    await _press_now(hass, entry)
+    assert house.writes == [(TADO, -2.0), (CAL, -2.0)]
+    await _press_now(hass, entry)  # the last change is not judged yet
+    assert len(house.writes) == 2
+    assert manager.offsets.status[rooms["Tado"]] == o.WAITING
+
+
+async def test_adjust_now_needs_automatic_mode(hass, freezer):
+    entry, _manager, house, _rooms, _later = await _setup(hass, freezer)
+    with pytest.raises(HomeAssistantError):
+        await _press_now(hass, entry)
+    assert house.writes == []
