@@ -1,6 +1,6 @@
 # Estado
 
-**Versión:** 0.8.4, en PR sobre el PR de la 0.8.3 (sin fusionar). En `main`: 0.8.1; la 0.8.2 (PR #12) y la 0.8.3 (PR #13) también están sin fusionar.
+**Versión:** 0.8.5, en PR sobre los de la 0.8.3 y 0.8.4 (sin fusionar). En `main`: 0.8.1; la 0.8.2 (PR #12) también está sin fusionar.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
@@ -15,6 +15,7 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Marcadores sin dato (0.4.1) comprobados en ese Home Assistant.
 
 ## Sin comprobar
+- Contadores semanales (0.8.5): probados con respuestas simuladas. Sin comprobar qué contadores tiene esta caldera ni el campo exacto del add-on para el filtro de `docs/ebusd.md`.
 - Enchufe del receptor (0.8.4): probado con un enchufe simulado. Sin comprobar en casa: que el enchufe alimente solo al receptor; qué hace la caldera sin regulador en el eBUS (otras Vaillant vuelven a su mando a los 9-16 min; la parada repite `disablehc` cada 20 s); la comprobación por el quemador con la entidad real de «quemador de calefacción».
 - Escritura de `-` para un campo `null` de `SetMode` (0.8.1): el formato real de lectura ya está visto (JSON plano con `value`), pero que ebusd acepte `-` al escribir `hwcflowtempdesired` no se ha comprobado; si no lo acepta, no se envía nada que cambie la caldera y la relectura lo dice.
 - Esnifador (`sniffer.py`): probado con mensajes simulados, no con ebusd ni el Tado reales. Pendiente de ver: qué mensajes publica de verdad ebusd (su publicación está filtrada y `SetMode` es pasivo), si el add-on deja leer su registro (`/addons/<id>/logs` con el token de Supervisor) y si el ping está disponible en el contenedor de Home Assistant. Solo lee: no hay ninguna publicación MQTT en el módulo (lo comprueba una prueba).
