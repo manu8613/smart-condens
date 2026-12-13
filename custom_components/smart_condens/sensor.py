@@ -147,6 +147,14 @@ HOUSE: tuple[Description, ...] = (
         },
     ),
     Description(
+        key="counters_status",
+        value=lambda m: m.counters.status()[:255],
+        extra=lambda m: {
+            "counters": m.counters.table(),
+            "missing": m.counters.missing,
+        },
+    ),
+    Description(
         key="sniffer_status",
         value=lambda m: m.sniffer.status()[:255],
         extra=lambda m: {

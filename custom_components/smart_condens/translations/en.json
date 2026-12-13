@@ -239,6 +239,9 @@
       },
       "sniffer_status": {
         "name": "Bus and Bridge sniffer"
+      },
+      "counters_status": {
+        "name": "Boiler counters"
       }
     },
     "number": {
@@ -320,6 +323,9 @@
       },
       "safestop_cycle": {
         "name": "Restart Tado receiver"
+      },
+      "read_counters": {
+        "name": "Read boiler counters"
       }
     },
     "switch": {

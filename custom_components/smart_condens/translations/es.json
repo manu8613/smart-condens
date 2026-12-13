@@ -239,6 +239,9 @@
       },
       "sniffer_status": {
         "name": "Esnifador del bus y del Bridge"
+      },
+      "counters_status": {
+        "name": "Contadores de la caldera"
       }
     },
     "number": {
@@ -320,6 +323,9 @@
       },
       "safestop_cycle": {
         "name": "Reiniciar receptor del Tado"
+      },
+      "read_counters": {
+        "name": "Leer contadores de la caldera"
       }
     },
     "switch": {
