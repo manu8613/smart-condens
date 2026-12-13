@@ -1,5 +1,11 @@
 # Cambios
 
+## [0.8.3] - 2026-12-13
+
+- Parada de seguridad: el estado distingue una parada comprobada, pedida sin comprobar o pisada por el Tado. Antes decía «Calefacción parada» aunque el Tado hubiera pisado la orden. El atributo `result` del sensor lo da como `confirmada`, `sin comprobar` o `pisada`. Si al soltar la parada la caldera sigue parada, no la da por soltada.
+- Parada de seguridad: al leer `SetMode` se ignoran los mensajes retenidos por el broker MQTT; solo cuenta la respuesta fresca de ebusd.
+- Curva: la temperatura exterior solo se usa si el sensor ha informado en las últimas 2 horas, aunque su valor no cambie.
+
 ## [0.8.1] - 2026-12-12
 
 - Parada de seguridad: acepta el `SetMode` que de verdad publica ebusd, con `hwcflowtempdesired` en `null` (sin valor). Antes lo daba por «mensaje que no se reconoce» y no podía parar. Los campos sin valor se escriben como `-` (el valor de reemplazo de ebusd), de modo que la caldera recibe el mismo byte que ya tenía; solo cambia `disablehc`. Si la caldera no acepta el `-`, la relectura lo detecta y no lo da por bueno.

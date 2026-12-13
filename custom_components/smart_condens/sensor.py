@@ -138,7 +138,11 @@ HOUSE: tuple[Description, ...] = (
     Description(
         key="safestop_status",
         value=lambda m: m.safestop.status[:255],
-        extra=lambda m: {"held": m.safestop.held, "log": list(m.safestop.log)},
+        extra=lambda m: {
+            "held": m.safestop.held,
+            "result": m.safestop.result,
+            "log": list(m.safestop.log),
+        },
     ),
     Description(
         key="sniffer_status",

@@ -36,6 +36,7 @@ from .boiler import Boiler
 from .bridge import BridgeWatch
 from .comms import Comms
 from .curve import Curve
+from .curve import sensor_fresh as curve_sensor_fresh
 from .offsets import Offsets
 from .safestop import SafeStop
 from .sniffer import Sniffer
@@ -220,6 +221,14 @@ class Manager:
         if not entity_id or (state := self.hass.states.get(entity_id)) is None:
             return None
         return _number(state.state)
+
+    def _reported(self, key: str) -> float | None:
+        """When the entity last reported, even with the same value."""
+        entity_id = self.cfg.get(key)
+        if not entity_id or (state := self.hass.states.get(entity_id)) is None:
+            return None
+        when = getattr(state, "last_reported", None) or state.last_updated
+        return when.timestamp()
 
     def is_on(self, key: str) -> bool:
         entity_id = self.cfg.get(key)
@@ -430,7 +439,12 @@ class Manager:
                 self.value(c.CONF_FLOW),
                 self.value(c.CONF_OUTDOOR),
             )
-        self.curve.add_sample(now, self.value(c.CONF_OUTDOOR))
+        self.curve.add_sample(
+            now,
+            self.value(c.CONF_OUTDOOR)
+            if curve_sensor_fresh(self._reported(c.CONF_OUTDOOR), now)
+            else None,
+        )
         self.async_notify()
         self.async_schedule_save()
         self.entry.async_create_task(

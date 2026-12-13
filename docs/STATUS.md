@@ -1,6 +1,6 @@
 # Estado
 
-**Versión:** 0.8.1, en PR (sin fusionar). La 0.8.0 está en `main` y publicada.
+**Versión:** 0.8.3, en PR (sin fusionar). En `main`: 0.8.1; la 0.8.2 (botón «Ajustar ahora», PR #12) también está sin fusionar.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.

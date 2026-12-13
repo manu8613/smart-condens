@@ -51,7 +51,13 @@ ORDER = (
 # Fields ebusd may show as null (no value set); written back as "-", its way to
 # say "replacement value", so the boiler gets the same byte it already had.
 NULLABLE = {"hwcflowtempdesired", "hwctempdesired"}
-RETRY_SECONDS = 300  # after a failure, wait this long before trying again
+RETRY_SECONDS = 300
+RESULTS = {True: "confirmada", None: "sin comprobar", False: "pisada"}
+STOP_STATUS = {
+    True: "Calefacción parada ({text})",
+    None: "Parada pedida, sin poder comprobarla ({text})",
+    False: "Calefacción NO parada: el Tado pisa la orden ({text})",
+}  # after a failure, wait this long before trying again
 DOWN_STATES = {"off", "disconnected"}  # unavailable/unknown never stop the boiler
 UP_STATES = {"on", "connected"}
 DELAY_DEFAULT = 15  # minutes disconnected before stopping; the user can change it
@@ -144,6 +150,8 @@ class SafeStop:
         self.enabled = False
         self.delay_minutes = DELAY_DEFAULT
         self.held = False
+        # Last result: "confirmada", "sin comprobar", "pisada" or None.
+        self.result: str | None = None
         self.status = "Apagada"
         self.log: list[str] = []
         self.diagnosis = ""
@@ -193,6 +201,8 @@ class SafeStop:
             name = str(msg.topic)[len(topic) :].strip("/")
             if name in ("get", "set") or str(msg.payload) == "":
                 return
+            if getattr(msg, "retain", False):
+                return  # an old value kept by the broker: only fresh answers
             seen[name] = str(msg.payload)
 
         unsubscribe = [
@@ -200,7 +210,6 @@ class SafeStop:
             await mqtt.async_subscribe(hass, f"{topic}/+", _received),
         ]
         try:
-            await asyncio.sleep(1)  # retained values arrive straight away
             await mqtt.async_publish(hass, f"{topic}/get", "")
             for _ in range(READ_TIMEOUT * 2):
                 fields = assemble(seen)
@@ -322,7 +331,7 @@ class SafeStop:
 
     async def _stop(self, why: str, quiet: bool = False) -> None:
         try:
-            text, _ = await self._set(True)
+            text, confirmed = await self._set(True)
         except HomeAssistantError as err:
             self.status = f"No se pudo parar: {err}"
             self._failed_at = time.time()
@@ -331,29 +340,39 @@ class SafeStop:
                 self._add_log(self.status)
                 await self._tell(self.status)
             return
+        # Held means "keep asking for the stop until the Bridge is back", so
+        # it is kept whatever the answer; the status says what really happened.
         if not self.held:
             self.held = True
             self._held_since = time.time()
             self._start_timer()
-        self.status = f"Calefacción parada ({text})"
-        if not quiet:
-            self._add_log(f"{why}: parada {text}")
-            await self._tell(
-                f"{why}. Se ha pedido a la caldera que pare la calefacción: {text}."
-            )
+        before, self.result = self.result, RESULTS[confirmed]
+        self.status = STOP_STATUS[confirmed].format(text=text)
+        if not quiet or before != self.result:
+            self._add_log(f"{why}: {self.status}")
+            await self._tell(f"{why}. {self.status}.")
 
     async def _release(self, why: str) -> None:
         try:
-            text, _ = await self._set(False)
+            text, confirmed = await self._set(False)
         except HomeAssistantError as err:
             self.status = f"No se pudo soltar la parada: {err}"
             self._add_log(self.status)
             await self._tell(self.status)
             return
+        if confirmed is False:
+            # Still stopped after asking to release: keep holding and say so.
+            self.status = f"No se ha podido soltar la parada ({text})"
+            self._add_log(f"{why}: {self.status}")
+            await self._tell(self.status)
+            return
         self.held = False
+        self.result = None
         self._up_since = None
         self._stop_timer()
         self.status = "Vigilando el Bridge de Tado"
+        if confirmed is None:
+            self.status += " (parada soltada sin comprobar)"
         self._add_log(f"{why}: parada soltada ({text})")
         await self._tell(f"{why}. Se suelta la parada de la calefacción.", True)
 

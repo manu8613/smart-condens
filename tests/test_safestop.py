@@ -291,3 +291,47 @@ def test_null_hwcflowtempdesired_is_accepted_and_written_back_as_dash():
 def test_null_in_a_core_field_is_still_refused():
     raw = {"hcmode": {"value": None}, "disablehc": {"value": 0}}
     assert s.parse_fields(json.dumps(raw)) is None
+
+
+async def test_overwritten_stop_is_not_shown_as_stopped(hass):
+    _manager, stop = _stop(hass)
+
+    async def pisada(on):
+        return ("la caldera lo ha pisado (el Tado sigue mandando)", False)
+
+    stop._set = pisada
+    await stop._stop("prueba")
+    assert stop.held is True  # keeps trying while the Bridge is down
+    assert stop.result == "pisada"
+    assert stop.status.startswith("Calefacción NO parada")
+
+
+async def test_unconfirmed_stop_says_so(hass):
+    _, stop = _stop(hass)
+
+    async def sin(on):
+        return ("enviado sin comprobar", None)
+
+    stop._set = sin
+    await stop._stop("prueba")
+    assert stop.result == "sin comprobar"
+    assert "sin poder comprobarla" in stop.status
+
+
+async def test_release_that_does_not_take_keeps_holding(hass):
+    _, stop = _stop(hass)
+    await stop._stop("prueba")
+    assert stop.result == "confirmada"
+
+    async def sigue(on):
+        return ("la caldera lo ha pisado (el Tado sigue mandando)", False)
+
+    stop._set = sigue
+    await stop._release("prueba")
+    assert stop.held is True
+    assert stop.status.startswith("No se ha podido soltar")
+
+
+def test_retained_messages_are_ignored():
+    with open(s.__file__) as f:
+        assert '"retain", False' in f.read()
