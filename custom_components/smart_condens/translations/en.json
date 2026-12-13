@@ -315,6 +315,9 @@
       },
       "safestop_release": {
         "name": "Release the stop"
+      },
+      "offset_now": {
+        "name": "Adjust now (offsets)"
       }
     },
     "switch": {

@@ -315,6 +315,9 @@
       },
       "safestop_release": {
         "name": "Soltar la parada"
+      },
+      "offset_now": {
+        "name": "Ajustar ahora (desfase)"
       }
     },
     "switch": {

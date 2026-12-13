@@ -23,6 +23,7 @@ async def _recalculate(manager: Manager) -> None:
 
 ACTIONS: dict[str, Callable[[Manager], Awaitable[None]]] = {
     "recalculate": _recalculate,
+    "offset_now": lambda m: m.offsets.async_adjust_now(),
     "read_boiler": lambda m: m.boiler.async_refresh(),
     "prepare_flow_max": lambda m: m.boiler.async_prepare("flow_max"),
     "prepare_pump": lambda m: m.boiler.async_prepare("pump"),
