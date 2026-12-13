@@ -35,7 +35,9 @@ from . import const as c
 from .boiler import Boiler
 from .bridge import BridgeWatch
 from .comms import Comms
+from .counters import Counters
 from .curve import Curve
+from .curve import sensor_fresh as curve_sensor_fresh
 from .offsets import Offsets
 from .safestop import SafeStop
 from .sniffer import Sniffer
@@ -117,6 +119,7 @@ class Manager:
         self.comms = Comms(self)
         self.safestop = SafeStop(self)
         self.sniffer = Sniffer(self)
+        self.counters = Counters(self)
 
     # --- storage and listeners -------------------------------------------------
     async def async_load(self) -> None:
@@ -134,6 +137,7 @@ class Manager:
         self.comms.load(data.get("comms", {}))
         self.safestop.load(data.get("safestop", {}))
         self.sniffer.load(data.get("sniffer", {}))
+        self.counters.load(data.get("counters", {}))
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -147,6 +151,7 @@ class Manager:
             "comms": self.comms.as_dict(),
             "safestop": self.safestop.as_dict(),
             "sniffer": self.sniffer.as_dict(),
+            "counters": self.counters.as_dict(),
         }
 
     async def async_save(self) -> None:
@@ -220,6 +225,14 @@ class Manager:
         if not entity_id or (state := self.hass.states.get(entity_id)) is None:
             return None
         return _number(state.state)
+
+    def _reported(self, key: str) -> float | None:
+        """When the entity last reported, even with the same value."""
+        entity_id = self.cfg.get(key)
+        if not entity_id or (state := self.hass.states.get(entity_id)) is None:
+            return None
+        when = getattr(state, "last_reported", None) or state.last_updated
+        return when.timestamp()
 
     def is_on(self, key: str) -> bool:
         entity_id = self.cfg.get(key)
@@ -430,7 +443,12 @@ class Manager:
                 self.value(c.CONF_FLOW),
                 self.value(c.CONF_OUTDOOR),
             )
-        self.curve.add_sample(now, self.value(c.CONF_OUTDOOR))
+        self.curve.add_sample(
+            now,
+            self.value(c.CONF_OUTDOOR)
+            if curve_sensor_fresh(self._reported(c.CONF_OUTDOOR), now)
+            else None,
+        )
         self.async_notify()
         self.async_schedule_save()
         self.entry.async_create_task(
@@ -438,6 +456,9 @@ class Manager:
         )
         self.entry.async_create_task(
             self.hass, self.curve.async_step(), "smart_condens_curve"
+        )
+        self.entry.async_create_task(
+            self.hass, self.counters.async_maybe_run(), "smart_condens_counters"
         )
         self.entry.async_create_task(
             self.hass, self.bridge.async_check(), "smart_condens_bridge"

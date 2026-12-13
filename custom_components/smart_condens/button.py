@@ -25,6 +25,7 @@ ACTIONS: dict[str, Callable[[Manager], Awaitable[None]]] = {
     "recalculate": _recalculate,
     "offset_now": lambda m: m.offsets.async_adjust_now(),
     "read_boiler": lambda m: m.boiler.async_refresh(),
+    "read_counters": lambda m: m.counters.async_run(),
     "prepare_flow_max": lambda m: m.boiler.async_prepare("flow_max"),
     "prepare_pump": lambda m: m.boiler.async_prepare("pump"),
     "confirm_change": lambda m: m.boiler.async_confirm(),
@@ -32,6 +33,7 @@ ACTIONS: dict[str, Callable[[Manager], Awaitable[None]]] = {
     "safestop_test": lambda m: m.safestop.async_dry_run(),
     "safestop_now": lambda m: m.safestop.async_stop_now(),
     "safestop_release": lambda m: m.safestop.async_release_now(),
+    "safestop_cycle": lambda m: m.safestop.async_cycle_now(),
     "cancel_change": _cancel,
 }
 # Only an administrator, by hand, may do these: no automations.
@@ -43,6 +45,7 @@ ADMIN_ONLY = {
     "safestop_test",
     "safestop_now",
     "safestop_release",
+    "safestop_cycle",
 }
 
 

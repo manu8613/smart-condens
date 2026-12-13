@@ -148,3 +148,10 @@ async def test_bridge_warns_once_and_says_when_back(hass):
     hass.states.async_set("binary_sensor.bridge", "on")
     await watch.async_check()
     assert len(manager.sent) == 2 and "vuelve a comunicar" in manager.sent[1]
+
+
+def test_outdoor_sensor_must_have_reported_recently():
+    now = 100_000.0
+    assert curve.sensor_fresh(now - 600, now)
+    assert not curve.sensor_fresh(now - curve.SENSOR_MAX_AGE - 1, now)
+    assert not curve.sensor_fresh(None, now)

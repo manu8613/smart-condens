@@ -24,6 +24,14 @@ FLOW_MAX = 65
 WINDOW = 6 * 3600  # outdoor mean over the last 6 hours
 MIN_SPAN = 3 * 3600  # at least this much history to trust the mean
 MAX_STALE = 3600  # newest sample older than this: do not propose
+SENSOR_MAX_AGE = 2 * 3600  # the outdoor sensor itself must have reported this recently
+
+
+def sensor_fresh(reported: float | None, now: float) -> bool:
+    """Whether the outdoor sensor has reported recently (not just kept its value)."""
+    return reported is not None and now - reported <= SENSOR_MAX_AGE
+
+
 MIN_DIFF = 3  # °C between current and wanted before proposing
 MIN_HOURS_BETWEEN = 6
 MAX_PER_DAY = 3
