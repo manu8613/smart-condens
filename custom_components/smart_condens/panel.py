@@ -41,6 +41,7 @@ HOUSE_KEYS = {
     "new_flow_max": "number",
     "new_pump": "select",
     "recalculate": "button",
+    "offset_now": "button",
     "read_boiler": "button",
     "prepare_flow_max": "button",
     "prepare_pump": "button",
@@ -377,6 +378,7 @@ def _offset_view(house: dict[str, str], rooms: list[dict[str, Any]]) -> list:
                     {"type": "entities", "entities": [{"entity": mode, "name": "Modo"}]}
                 ),
                 _markdown(help_text),
+                _button(house["offset_now"], "Ajustar ahora", "mdi:thermometer-check"),
                 *(
                     [
                         _full(

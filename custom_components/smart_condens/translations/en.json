@@ -326,6 +326,9 @@
       },
       "read_counters": {
         "name": "Read boiler counters"
+      },
+      "offset_now": {
+        "name": "Adjust now (offsets)"
       }
     },
     "switch": {

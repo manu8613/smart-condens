@@ -326,6 +326,9 @@
       },
       "read_counters": {
         "name": "Leer contadores de la caldera"
+      },
+      "offset_now": {
+        "name": "Ajustar ahora (desfase)"
       }
     },
     "switch": {
