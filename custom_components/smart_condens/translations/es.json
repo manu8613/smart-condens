@@ -27,6 +27,7 @@
           "notify_service": "Servicio de aviso, por ejemplo notify.movil (opcional)",
           "bridge_host": "IP o nombre del Bridge de Tado, para comprobar la red cuando se desconecta (opcional)",
           "ebusd_addon": "Identificador del add-on de ebusd (para leer sus avisos; opcional)",
+          "receiver_plug": "Enchufe que alimenta SOLO al receptor del Tado en la caldera (opcional; para reiniciarlo y, si no vuelve, apagarlo durante la parada)",
           "ebusd_topic": "Tema MQTT de ebusd",
           "ebusd_circuit": "Circuito de la caldera en ebusd"
         }
@@ -86,6 +87,7 @@
           "notify_service": "Servicio de aviso, por ejemplo notify.movil (opcional)",
           "bridge_host": "IP o nombre del Bridge de Tado, para comprobar la red cuando se desconecta (opcional)",
           "ebusd_addon": "Identificador del add-on de ebusd (para leer sus avisos; opcional)",
+          "receiver_plug": "Enchufe que alimenta SOLO al receptor del Tado en la caldera (opcional; para reiniciarlo y, si no vuelve, apagarlo durante la parada)",
           "ebusd_topic": "Tema MQTT de ebusd",
           "ebusd_circuit": "Circuito de la caldera en ebusd"
         }
@@ -237,6 +239,9 @@
       },
       "sniffer_status": {
         "name": "Esnifador del bus y del Bridge"
+      },
+      "counters_status": {
+        "name": "Contadores de la caldera"
       }
     },
     "number": {
@@ -315,6 +320,12 @@
       },
       "safestop_release": {
         "name": "Soltar la parada"
+      },
+      "safestop_cycle": {
+        "name": "Reiniciar receptor del Tado"
+      },
+      "read_counters": {
+        "name": "Leer contadores de la caldera"
       }
     },
     "switch": {

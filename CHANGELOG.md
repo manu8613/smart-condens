@@ -1,5 +1,16 @@
 # Cambios
 
+## [0.8.5] - 2026-12-14
+
+- Contadores de la caldera una vez a la semana (`counters.py`): horas, arranques, tiempos de encendido, desactivaciones, horas hasta el mantenimiento y energía se piden a ebusd uno a uno (2 s entre cada uno), cada 7 días, con un `get`. Solo lee. Se ven en la pestaña «Esnifador» y hay un botón «Leer contadores ahora». Si un contador no contesta, se queda el valor de la semana anterior.
+- `docs/ebusd.md`: cómo dejar en el filtro de ebusd solo los datos en vivo (ida, retorno, consignas, agua caliente, llama, presión, modulación y `SetMode`) para que deje de sondear los contadores a todas horas.
+
+## [0.8.4] - 2026-12-14
+
+- Parada de seguridad con enchufe del receptor (opción nueva, opcional): un enchufe que alimente SOLO al receptor del Tado en la caldera. Cuando la entidad de conexión elegida lleva desconectada el tiempo de espera: 1) reinicia el receptor (30 s sin corriente) y espera 10 minutos; 2) si no vuelve, lo deja sin corriente, para que no pise la orden, y para la calefacción con `disablehc`; 3) cada hora le devuelve la corriente 10 minutos para ver si conecta; 4) al volver la conexión, al soltar la parada o al apagarla, el receptor recupera la corriente. Como mucho un reinicio automático por hora. Si la parada no se puede enviar, se devuelve la corriente al receptor. El estado del corte se guarda y sobrevive a un reinicio de Home Assistant. Con enchufe no hay tope de 6 horas mientras el receptor está sin corriente (se reintenta cada hora).
+- Comprobación real de la parada por el quemador: `SetMode` es un mensaje pasivo y ebusd, al pedírselo, devuelve lo último visto en el bus (puede ser nuestra propia escritura), así que no prueba que la caldera obedezca. Ahora, si a los 5 minutos de parar el quemador de calefacción (la entidad elegida en las opciones) sigue encendido sin estar calentando agua caliente, el estado dice «La caldera SIGUE CALENTANDO» y avisa una vez; si está apagado, «comprobado: quemador apagado». Atributo `burner` en el estado de la parada.
+- Botón «Reiniciar receptor» (solo administradores) y atributo `receiver_cut` en el estado de la parada.
+
 ## [0.8.3] - 2026-12-13
 
 - Parada de seguridad: el estado distingue una parada comprobada, pedida sin comprobar o pisada por el Tado. Antes decía «Calefacción parada» aunque el Tado hubiera pisado la orden. El atributo `result` del sensor lo da como `confirmada`, `sin comprobar` o `pisada`. Si al soltar la parada la caldera sigue parada, no la da por soltada.

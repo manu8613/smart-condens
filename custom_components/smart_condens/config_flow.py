@@ -71,6 +71,9 @@ def main_schema() -> vol.Schema:
             vol.Optional(c.CONF_NOTIFY): selector.TextSelector(),
             vol.Optional(c.CONF_BRIDGE_HOST): selector.TextSelector(),
             vol.Optional(c.CONF_EBUSD_ADDON): selector.TextSelector(),
+            vol.Optional(c.CONF_RECEIVER_PLUG): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="switch")
+            ),
             vol.Optional(c.CONF_MQTT_TOPIC, default="ebusd"): selector.TextSelector(),
             vol.Optional(c.CONF_CIRCUIT, default="bai"): selector.TextSelector(),
         }

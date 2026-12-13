@@ -30,10 +30,13 @@ HOUSE_KEYS = {
     "safestop_delay": "number",
     "safestop_status": "sensor",
     "sniffer_status": "sensor",
+    "counters_status": "sensor",
+    "read_counters": "button",
     "sniffer_filter": "select",
     "safestop_test": "button",
     "safestop_now": "button",
     "safestop_release": "button",
+    "safestop_cycle": "button",
     "flow_set": "number",
     "new_flow_max": "number",
     "new_pump": "select",
@@ -761,7 +764,12 @@ def build_panel(
             "caldera que pare la calefacción, y se suelta cuando vuelve a conectar (un "
             "minuto conectado) o a las 6 horas. **Escribe en la caldera sin confirmación "
             "cada vez.** Está apagada hasta que la actives. Antes, pulsa «Probar sin "
-            "enviar»."
+            "enviar».\n\n"
+            "🔌 **Con enchufe del receptor** (opciones; debe alimentar SOLO al "
+            "receptor, nunca a la caldera): primero lo reinicia (30 s sin corriente) y "
+            "espera 10 min; si no vuelve, lo deja sin corriente para que no pise la "
+            "orden y para la calefacción; cada hora le devuelve la corriente para ver "
+            "si conecta. Al soltar la parada siempre recupera la corriente."
         ),
         _markdown(f"**{_show(house['safestop_status'])}**"),
         _full(
@@ -784,6 +792,12 @@ def build_panel(
             "Se va a pedir a la caldera que pare la calefacción. ¿Seguro?",
         ),
         _button(house["safestop_release"], "Soltar la parada", "mdi:play"),
+        _button(
+            house["safestop_cycle"],
+            "Reiniciar receptor",
+            "mdi:power-cycle",
+            "Se va a quitar la corriente al receptor del Tado 30 segundos. ¿Seguro?",
+        ),
         _markdown(
             f"{{% for l in state_attr('{house['safestop_status']}',"
             "'log') or [] %}- {{ l }}\n{% endfor %}"
@@ -829,9 +843,23 @@ def build_panel(
             "{% endif %}"
         ),
     ]
+    counters = house["counters_status"]
+    counter_cards: list[dict[str, Any]] = [
+        _markdown(
+            "Horas, arranques y energía de la caldera. Se piden a ebusd **una vez a "
+            "la semana**, uno a uno, para no cargar el bus. Para que ebusd deje de "
+            "leerlos a todas horas, quítalos de su filtro (ver `docs/ebusd.md`).\n\n"
+            f"**{_show(counters)}**\n\n"
+            "| Contador | Valor |\n|---|---|\n"
+            f"{{% for r in state_attr('{counters}','counters') or [] %}}"
+            "| {{ r.nombre }} | {{ r.valor }} |\n{% endfor %}"
+        ),
+        _button(house["read_counters"], "Leer contadores ahora", "mdi:counter"),
+    ]
     sniffer_view = [
         _section("Esnifador", "mdi:ear-hearing", sniffer_cards, 2),
         _section("Mensajes de ebusd", "mdi:table", summary_cards, 2),
+        _section("Contadores de la caldera (semanal)", "mdi:counter", counter_cards, 2),
     ]
 
     def view(title: str, path: str, icon: str, sections: list) -> dict[str, Any]:
