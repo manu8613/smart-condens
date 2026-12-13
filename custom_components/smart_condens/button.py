@@ -31,6 +31,7 @@ ACTIONS: dict[str, Callable[[Manager], Awaitable[None]]] = {
     "safestop_test": lambda m: m.safestop.async_dry_run(),
     "safestop_now": lambda m: m.safestop.async_stop_now(),
     "safestop_release": lambda m: m.safestop.async_release_now(),
+    "safestop_cycle": lambda m: m.safestop.async_cycle_now(),
     "cancel_change": _cancel,
 }
 # Only an administrator, by hand, may do these: no automations.
@@ -42,6 +43,7 @@ ADMIN_ONLY = {
     "safestop_test",
     "safestop_now",
     "safestop_release",
+    "safestop_cycle",
 }
 
 

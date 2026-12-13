@@ -27,6 +27,7 @@
           "notify_service": "Notify service, e.g. notify.mobile (optional)",
           "bridge_host": "Tado Bridge IP or name, to check the network when it drops (optional)",
           "ebusd_addon": "ebusd add-on slug (to read its warnings; optional)",
+          "receiver_plug": "Smart plug feeding ONLY the Tado receiver at the boiler (optional; to restart it and, if it does not come back, cut it during the stop)",
           "ebusd_topic": "ebusd MQTT topic",
           "ebusd_circuit": "Boiler circuit in ebusd"
         }
@@ -86,6 +87,7 @@
           "notify_service": "Notify service, e.g. notify.mobile (optional)",
           "bridge_host": "Tado Bridge IP or name, to check the network when it drops (optional)",
           "ebusd_addon": "ebusd add-on slug (to read its warnings; optional)",
+          "receiver_plug": "Smart plug feeding ONLY the Tado receiver at the boiler (optional; to restart it and, if it does not come back, cut it during the stop)",
           "ebusd_topic": "ebusd MQTT topic",
           "ebusd_circuit": "Boiler circuit in ebusd"
         }
@@ -315,6 +317,9 @@
       },
       "safestop_release": {
         "name": "Release the stop"
+      },
+      "safestop_cycle": {
+        "name": "Restart Tado receiver"
       }
     },
     "switch": {

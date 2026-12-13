@@ -6,6 +6,12 @@ read the last SetMode ebusd saw, change ONLY its `disablehc` field and send it
 back. Anything unexpected (no readable message, fields not recognised, no read-back
 that agrees) means nothing is sent, or is reported as not confirmed.
 
+The Tado receiver writes SetMode every few seconds and overwrites our stop. With
+an optional smart plug that feeds ONLY the receiver, the order is: restart it
+(30 s without power), wait 10 minutes; if it is still disconnected, leave it
+without power and stop the heating; every hour give it power again to see if it
+comes back. Releasing always gives the receiver its power back.
+
 This is the one place that writes to the boiler without a person confirming each
 time. It is off until the user turns the switch on, and it can be tried first
 without sending anything.
@@ -51,13 +57,18 @@ ORDER = (
 # Fields ebusd may show as null (no value set); written back as "-", its way to
 # say "replacement value", so the boiler gets the same byte it already had.
 NULLABLE = {"hwcflowtempdesired", "hwctempdesired"}
-RETRY_SECONDS = 300
+RETRY_SECONDS = 300  # after a failure, wait this long before trying again
 RESULTS = {True: "confirmada", None: "sin comprobar", False: "pisada"}
 STOP_STATUS = {
     True: "Calefacción parada ({text})",
     None: "Parada pedida, sin poder comprobarla ({text})",
     False: "Calefacción NO parada: el Tado pisa la orden ({text})",
-}  # after a failure, wait this long before trying again
+}
+# Optional smart plug feeding ONLY the Tado receiver at the boiler.
+CYCLE_OFF_SECONDS = 30  # power cut when restarting the receiver
+RECONNECT_WAIT = 10 * 60  # after giving power back, wait this long for it
+CYCLE_GAP = 3600  # at most one automatic restart per hour
+RETRY_POWER_SECONDS = 3600  # while cut, give it power again this often
 DOWN_STATES = {"off", "disconnected"}  # unavailable/unknown never stop the boiler
 UP_STATES = {"on", "connected"}
 DELAY_DEFAULT = 15  # minutes disconnected before stopping; the user can change it
@@ -160,6 +171,11 @@ class SafeStop:
         self._down_since: float | None = None
         self._up_since: float | None = None
         self._held_since = 0.0
+        self._cut = False  # the receiver is without power because of us
+        self._cut_at = 0.0
+        self._cycle_at = 0.0  # last automatic restart of the receiver
+        self._episode_cycle: float | None = None  # restart in this disconnection
+        self._powered_at: float | None = None  # power given back to test it
         self._unsub: Callable[[], None] | None = None
         self._lock = asyncio.Lock()
 
@@ -167,9 +183,92 @@ class SafeStop:
         self.enabled = bool(data.get("enabled", False))
         delay = int(data.get("delay_minutes", DELAY_DEFAULT))
         self.delay_minutes = min(DELAY_MAX, max(DELAY_MIN, delay))
+        self._cut = bool(data.get("cut", False))
+        self._cut_at = float(data.get("cut_at", 0.0))
+        self._cycle_at = float(data.get("cycle_at", 0.0))
 
     def as_dict(self) -> dict[str, Any]:
-        return {"enabled": self.enabled, "delay_minutes": self.delay_minutes}
+        return {
+            "enabled": self.enabled,
+            "delay_minutes": self.delay_minutes,
+            "cut": self._cut,
+            "cut_at": self._cut_at,
+            "cycle_at": self._cycle_at,
+        }
+
+    @property
+    def plug(self) -> str | None:
+        return self.manager.cfg.get(c.CONF_RECEIVER_PLUG) or None
+
+    @property
+    def receiver_cut(self) -> bool:
+        return self._cut
+
+    # -- the receiver's plug -------------------------------------------------
+    async def _power(self, on: bool) -> bool:
+        """Switch the receiver's plug and check that it did."""
+        plug = self.plug
+        if not plug:
+            return False
+        hass = self.manager.hass
+        try:
+            await hass.services.async_call(
+                plug.split(".", 1)[0],
+                "turn_on" if on else "turn_off",
+                {"entity_id": plug},
+                blocking=True,
+            )
+        except HomeAssistantError as err:
+            self._add_log(f"El enchufe del receptor no responde: {err}")
+            return False
+        state = hass.states.get(plug)
+        done = state is not None and state.state == ("on" if on else "off")
+        if not done:
+            self._add_log(
+                "El enchufe del receptor no ha cambiado "
+                f"(está «{state.state if state else 'sin estado'}»)"
+            )
+        return done
+
+    async def _cycle(self, why: str) -> bool:
+        """Restart the receiver: power off, wait, power on."""
+        if not await self._power(False):
+            return False
+        await asyncio.sleep(CYCLE_OFF_SECONDS)
+        ok = await self._power(True)
+        self._cycle_at = time.time()
+        self._add_log(
+            f"{why}: receptor reiniciado ({CYCLE_OFF_SECONDS} s sin corriente)"
+        )
+        self.manager.async_schedule_save()
+        return ok
+
+    async def _cut_and_stop(self, why: str) -> None:
+        """Leave the receiver without power, so nobody overwrites the stop."""
+        if self.plug and not self._cut:
+            if not await self._power(False):
+                await self._stop(why)  # the plug failed: try the stop anyway
+                return
+            self._cut, self._cut_at, self._powered_at = True, time.time(), None
+            self._add_log(f"{why}: receptor sin corriente")
+            self.manager.async_schedule_save()
+        if not await self._stop(why) and self._cut:
+            # Could not stop: give Tado its receiver back rather than nothing.
+            await self._power(True)
+            self._cut = False
+            self.manager.async_schedule_save()
+
+    async def async_cycle_now(self) -> None:
+        """The button: restart the receiver by hand."""
+        if not self.plug:
+            raise HomeAssistantError("No hay enchufe del receptor en las opciones")
+        async with self._lock:
+            if self._cut:
+                raise HomeAssistantError(
+                    "El receptor está sin corriente por la parada: usa «Soltar la parada»"
+                )
+            await self._cycle("a mano")
+        self.manager.async_notify()
 
     @property
     def entity_id(self) -> str | None:
@@ -292,11 +391,15 @@ class SafeStop:
         value = state.state if state else None
         now = time.time()
         if not self.enabled or not self.entity_id:
-            if self.held:
+            if self.held or self._cut:
                 await self._release("apagada")
             self.status = "Apagada" if not self.held else self.status
             self.manager.async_notify()
             return
+        if self._cut and not self.held:
+            # After a restart of Home Assistant: the receiver is still cut.
+            self.held, self._held_since = True, now
+            self._start_timer()
         if is_down(value):
             self._up_since = None
             self._down_since = self._down_since or now
@@ -309,8 +412,29 @@ class SafeStop:
                     )
                 elif self._failed_at and now - self._failed_at < RETRY_SECONDS:
                     pass  # failed a moment ago: do not hammer the bus
+                elif self.plug and await self._try_restart(now):
+                    pass  # restarting the receiver, or waiting for it
                 else:
-                    await self._stop("Bridge de Tado desconectado")
+                    await self._cut_and_stop("Bridge de Tado desconectado")
+            elif self.plug and self._cut:
+                if now - self._cut_at >= RETRY_POWER_SECONDS:
+                    if await self._power(True):
+                        self._cut, self._powered_at = False, now
+                        self._add_log("Se da corriente al receptor para ver si vuelve")
+                        self.status = (
+                            "Receptor con corriente otra vez: esperando 10 min a que "
+                            "conecte"
+                        )
+                        self.manager.async_schedule_save()
+                    else:
+                        await self._stop("Bridge sigue desconectado", quiet=True)
+                else:
+                    await self._stop("Bridge sigue desconectado", quiet=True)
+            elif self.plug and self._powered_at is not None:
+                if now - self._powered_at < RECONNECT_WAIT:
+                    pass  # the receiver has power again: give it time
+                else:
+                    await self._cut_and_stop("Sigue sin conectar")
             elif now - self._held_since > MAX_HOLD_SECONDS:
                 await self._release("tiempo máximo (6 h) sin que vuelva el Bridge")
             else:
@@ -319,6 +443,9 @@ class SafeStop:
             self._down_since = None
             self._failed_at = None
             self._failure_told = False
+            if self._episode_cycle is not None and not self.held and is_up(value):
+                self._add_log("El receptor ha vuelto tras reiniciarlo")
+                self._episode_cycle = None
             if self.held and is_up(value):
                 self._up_since = self._up_since or now
                 if now - self._up_since >= UP_SECONDS:
@@ -329,7 +456,31 @@ class SafeStop:
                 self.status = "Vigilando el Bridge de Tado"
         self.manager.async_notify()
 
-    async def _stop(self, why: str, quiet: bool = False) -> None:
+    async def _try_restart(self, now: float) -> bool:
+        """First answer to a disconnection: restart the receiver once.
+
+        True while that is going on (restarting, or waiting for it to come back);
+        False when it is time to cut and stop."""
+        if self._episode_cycle is None:
+            if now - self._cycle_at < CYCLE_GAP:
+                return False  # restarted less than an hour ago: go on
+            self._episode_cycle = now
+            self.status = "Reiniciando el receptor del Tado"
+            if not await self._cycle("Bridge de Tado desconectado"):
+                return False
+            await self._tell(
+                "El receptor del Tado no conectaba: se ha reiniciado. Si en 10 minutos "
+                "no vuelve, se le quita la corriente y se para la calefacción."
+            )
+        if now - self._episode_cycle < RECONNECT_WAIT:
+            left = (RECONNECT_WAIT - (now - self._episode_cycle)) / 60
+            self.status = (
+                f"Receptor reiniciado: esperando a que conecte ({left:.0f} min)"
+            )
+            return True
+        return False
+
+    async def _stop(self, why: str, quiet: bool = False) -> bool:
         try:
             text, confirmed = await self._set(True)
         except HomeAssistantError as err:
@@ -339,7 +490,7 @@ class SafeStop:
                 self._failure_told = True
                 self._add_log(self.status)
                 await self._tell(self.status)
-            return
+            return False
         # Held means "keep asking for the stop until the Bridge is back", so
         # it is kept whatever the answer; the status says what really happened.
         if not self.held:
@@ -351,8 +502,15 @@ class SafeStop:
         if not quiet or before != self.result:
             self._add_log(f"{why}: {self.status}")
             await self._tell(f"{why}. {self.status}.")
+        return True
 
     async def _release(self, why: str) -> None:
+        if self._cut and await self._power(True):
+            self._cut = False
+            self._add_log(f"{why}: el receptor vuelve a tener corriente")
+            self.manager.async_schedule_save()
+        self._powered_at = None
+        self._episode_cycle = None
         try:
             text, confirmed = await self._set(False)
         except HomeAssistantError as err:

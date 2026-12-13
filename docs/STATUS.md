@@ -1,6 +1,6 @@
 # Estado
 
-**Versión:** 0.8.3, en PR (sin fusionar). En `main`: 0.8.1; la 0.8.2 (botón «Ajustar ahora», PR #12) también está sin fusionar.
+**Versión:** 0.8.4, en PR sobre el PR de la 0.8.3 (sin fusionar). En `main`: 0.8.1; la 0.8.2 (PR #12) y la 0.8.3 (PR #13) también están sin fusionar.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
@@ -15,6 +15,7 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Marcadores sin dato (0.4.1) comprobados en ese Home Assistant.
 
 ## Sin comprobar
+- Enchufe del receptor (0.8.4): probado con un enchufe simulado. Sin comprobar en casa: que el enchufe alimente solo al receptor; qué hace la caldera sin regulador en el eBUS (otras Vaillant vuelven a su mando a los 9-16 min; la parada repite `disablehc` cada 20 s); que ebusd confirme la parada leyendo `SetMode` con el receptor apagado (puede ser su propia escritura, no la respuesta de la caldera).
 - Escritura de `-` para un campo `null` de `SetMode` (0.8.1): el formato real de lectura ya está visto (JSON plano con `value`), pero que ebusd acepte `-` al escribir `hwcflowtempdesired` no se ha comprobado; si no lo acepta, no se envía nada que cambie la caldera y la relectura lo dice.
 - Esnifador (`sniffer.py`): probado con mensajes simulados, no con ebusd ni el Tado reales. Pendiente de ver: qué mensajes publica de verdad ebusd (su publicación está filtrada y `SetMode` es pasivo), si el add-on deja leer su registro (`/addons/<id>/logs` con el token de Supervisor) y si el ping está disponible en el contenedor de Home Assistant. Solo lee: no hay ninguna publicación MQTT en el módulo (lo comprueba una prueba).
 - Comunicación (`comms.py`): probada con un gestor simulado, no en un Home Assistant 2026.11 ni con la caldera. Los tiempos (15 min de silencio, 5 °C durante 10 min) son una primera estimación: hay que mirar con qué frecuencia refresca ebusd la consigna del Tado antes de fiarse del aviso.

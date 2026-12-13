@@ -30,6 +30,7 @@ CONF_BRIDGE = "bridge_entity"
 CONF_NOTIFY = "notify_service"
 CONF_BRIDGE_HOST = "bridge_host"
 CONF_EBUSD_ADDON = "ebusd_addon"
+CONF_RECEIVER_PLUG = "receiver_plug"
 
 SUBENTRY_ROOM = "room"
 CONF_ROOMS = "rooms"

@@ -81,6 +81,7 @@ def _manager(hass, bridge="binary_sensor.bridge", allow_write=True):
         cfg={c.CONF_BRIDGE: bridge},
         boiler=SimpleNamespace(base="ebusd/bai", allow_write=allow_write),
         async_notify=lambda: None,
+        async_schedule_save=lambda: None,
         async_send=send,
     )
     manager.sent = sent
@@ -335,3 +336,102 @@ async def test_release_that_does_not_take_keeps_holding(hass):
 def test_retained_messages_are_ignored():
     with open(s.__file__) as f:
         assert '"retain", False' in f.read()
+
+
+PLUG = "switch.receptor"
+
+
+def _plug_stop(hass, monkeypatch):
+    monkeypatch.setattr(s, "CYCLE_OFF_SECONDS", 0)
+    manager, stop = _stop(hass)
+    manager.cfg[c.CONF_RECEIVER_PLUG] = PLUG
+    stop.enabled = True
+    calls: list[str] = []
+
+    async def turn(call):
+        on = call.service == "turn_on"
+        calls.append("on" if on else "off")
+        hass.states.async_set(PLUG, "on" if on else "off")
+
+    hass.services.async_register("switch", "turn_on", turn)
+    hass.services.async_register("switch", "turn_off", turn)
+    hass.states.async_set(PLUG, "on")
+    hass.states.async_set("binary_sensor.bridge", "off")
+    return manager, stop, calls
+
+
+async def test_plug_restart_then_cut_then_retry_then_release(hass, monkeypatch):
+    _, stop, calls = _plug_stop(hass, monkeypatch)
+    stop._down_since = time.time() - 16 * 60
+    await stop.async_check()
+    assert calls == ["off", "on"] and stop.sets == []  # restart first
+    assert "esperando" in stop.status
+    await stop.async_check()
+    assert calls == ["off", "on"] and stop.sets == []  # waiting 10 min
+    stop._episode_cycle = time.time() - 11 * 60
+    await stop.async_check()
+    assert calls[-1] == "off" and stop.receiver_cut and stop.held
+    assert stop.sets == [True]
+    await stop.async_check()  # still down: keeps saying it, plug stays off
+    assert stop.sets == [True, True] and calls[-1] == "off"
+    stop._cut_at = time.time() - 61 * 60  # an hour later: try the receiver again
+    await stop.async_check()
+    assert calls[-1] == "on" and not stop.receiver_cut and stop.held
+    assert stop.sets == [True, True]  # no stop while it has its chance
+    stop._powered_at = time.time() - 11 * 60  # did not come back
+    await stop.async_check()
+    assert calls[-1] == "off" and stop.receiver_cut and stop.sets[-1] is True
+    stop._cut_at = time.time() - 61 * 60
+    await stop.async_check()
+    hass.states.async_set("binary_sensor.bridge", "on")  # comes back this time
+    await stop.async_check()
+    stop._up_since = time.time() - 70
+    await stop.async_check()
+    assert not stop.held and stop.sets[-1] is False
+    assert hass.states.get(PLUG).state == "on"
+
+
+async def test_plug_restart_at_most_once_an_hour(hass, monkeypatch):
+    _, stop, calls = _plug_stop(hass, monkeypatch)
+    stop._cycle_at = time.time() - 20 * 60
+    stop._down_since = time.time() - 16 * 60
+    await stop.async_check()
+    assert calls == ["off"] and stop.receiver_cut and stop.sets == [True]
+
+
+async def test_plug_power_comes_back_if_the_stop_fails(hass, monkeypatch):
+    _, stop, calls = _plug_stop(hass, monkeypatch)
+
+    async def broken(on):
+        raise HomeAssistantError("No se envía nada: sin SetMode")
+
+    stop._set = broken
+    stop._cycle_at = time.time()
+    stop._down_since = time.time() - 16 * 60
+    await stop.async_check()
+    assert calls == ["off", "on"] and not stop.receiver_cut
+
+
+async def test_turning_off_gives_power_back(hass, monkeypatch):
+    _, stop, calls = _plug_stop(hass, monkeypatch)
+    stop._cycle_at = time.time()
+    stop._down_since = time.time() - 16 * 60
+    await stop.async_check()
+    assert stop.receiver_cut
+    stop.enabled = False
+    await stop.async_check()
+    assert calls[-1] == "on" and not stop.receiver_cut and not stop.held
+
+
+async def test_cut_survives_a_restart_of_home_assistant(hass, monkeypatch):
+    _, stop, _calls = _plug_stop(hass, monkeypatch)
+    stop.load({"enabled": True, "cut": True, "cut_at": time.time()})
+    hass.states.async_set(PLUG, "off")
+    await stop.async_check()
+    assert stop.held and stop.receiver_cut and stop.sets == [True]
+
+
+async def test_restart_button_needs_a_plug(hass):
+    _, stop = _stop(hass)
+    with pytest.raises(HomeAssistantError):
+        await stop.async_cycle_now()

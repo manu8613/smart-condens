@@ -141,6 +141,7 @@ HOUSE: tuple[Description, ...] = (
         extra=lambda m: {
             "held": m.safestop.held,
             "result": m.safestop.result,
+            "receiver_cut": m.safestop.receiver_cut,
             "log": list(m.safestop.log),
         },
     ),

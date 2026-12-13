@@ -1,5 +1,10 @@
 # Cambios
 
+## [0.8.4] - 2026-12-14
+
+- Parada de seguridad con enchufe del receptor (opción nueva, opcional): un enchufe que alimente SOLO al receptor del Tado en la caldera. Cuando la entidad de conexión elegida lleva desconectada el tiempo de espera: 1) reinicia el receptor (30 s sin corriente) y espera 10 minutos; 2) si no vuelve, lo deja sin corriente, para que no pise la orden, y para la calefacción con `disablehc`; 3) cada hora le devuelve la corriente 10 minutos para ver si conecta; 4) al volver la conexión, al soltar la parada o al apagarla, el receptor recupera la corriente. Como mucho un reinicio automático por hora. Si la parada no se puede enviar, se devuelve la corriente al receptor. El estado del corte se guarda y sobrevive a un reinicio de Home Assistant. Con enchufe no hay tope de 6 horas mientras el receptor está sin corriente (se reintenta cada hora).
+- Botón «Reiniciar receptor» (solo administradores) y atributo `receiver_cut` en el estado de la parada.
+
 ## [0.8.3] - 2026-12-13
 
 - Parada de seguridad: el estado distingue una parada comprobada, pedida sin comprobar o pisada por el Tado. Antes decía «Calefacción parada» aunque el Tado hubiera pisado la orden. El atributo `result` del sensor lo da como `confirmada`, `sin comprobar` o `pisada`. Si al soltar la parada la caldera sigue parada, no la da por soltada.
