@@ -69,6 +69,9 @@ CYCLE_OFF_SECONDS = 30  # power cut when restarting the receiver
 RECONNECT_WAIT = 10 * 60  # after giving power back, wait this long for it
 CYCLE_GAP = 3600  # at most one automatic restart per hour
 RETRY_POWER_SECONDS = 3600  # while cut, give it power again this often
+# Real check: the heating burner. SetMode is passive, so reading it back from
+# ebusd only gives the last value seen on the bus (possibly our own write).
+BURNER_GRACE = 5 * 60  # the boiler may finish its current burn
 DOWN_STATES = {"off", "disconnected"}  # unavailable/unknown never stop the boiler
 UP_STATES = {"on", "connected"}
 DELAY_DEFAULT = 15  # minutes disconnected before stopping; the user can change it
@@ -176,6 +179,10 @@ class SafeStop:
         self._cycle_at = 0.0  # last automatic restart of the receiver
         self._episode_cycle: float | None = None  # restart in this disconnection
         self._powered_at: float | None = None  # power given back to test it
+        self._stopped_at: float | None = None  # first stop of this episode
+        # "apagado", "encendido", "esperando" or "sin dato" (no burner entity).
+        self.burner: str | None = None
+        self._burner_told: str | None = None
         self._unsub: Callable[[], None] | None = None
         self._lock = asyncio.Lock()
 
@@ -454,7 +461,41 @@ class SafeStop:
                 self.status = "Parada mantenida; el estado del Bridge no es claro"
             else:
                 self.status = "Vigilando el Bridge de Tado"
+        if self.held and self._powered_at is None:
+            await self._check_burner(now)
         self.manager.async_notify()
+
+    async def _check_burner(self, now: float) -> None:
+        """Does the boiler really stop heating? Look at its heating burner."""
+        manager = self.manager
+        if not manager.cfg.get(c.CONF_BURNER_HEATING):
+            self.burner = "sin dato"
+            return
+        if self._stopped_at is None:
+            return
+        heating = manager.is_on(c.CONF_BURNER_HEATING)
+        dhw = manager.is_on(c.CONF_BURNER_DHW)
+        if heating and not dhw:
+            if now - self._stopped_at < BURNER_GRACE:
+                self.burner = "esperando"
+                return
+            self.burner = "encendido"
+            self.status = (
+                "La caldera SIGUE CALENTANDO: la parada no surte efecto "
+                "(quemador de calefacción encendido)"
+            )
+        else:
+            self.burner = "apagado"
+            if self.result == "confirmada" or self._cut:
+                self.status = "Calefacción parada (comprobado: quemador apagado)"
+        if self.burner != self._burner_told and self.burner in ("encendido", "apagado"):
+            first = self._burner_told is None
+            self._burner_told = self.burner
+            if self.burner == "encendido":
+                self._add_log(self.status)
+                await self._tell(self.status)
+            elif not first:
+                self._add_log("El quemador de calefacción se ha apagado")
 
     async def _try_restart(self, now: float) -> bool:
         """First answer to a disconnection: restart the receiver once.
@@ -502,6 +543,8 @@ class SafeStop:
         if not quiet or before != self.result:
             self._add_log(f"{why}: {self.status}")
             await self._tell(f"{why}. {self.status}.")
+        if self._stopped_at is None:
+            self._stopped_at = time.time()
         return True
 
     async def _release(self, why: str) -> None:
@@ -511,6 +554,9 @@ class SafeStop:
             self.manager.async_schedule_save()
         self._powered_at = None
         self._episode_cycle = None
+        self._stopped_at = None
+        self.burner = None
+        self._burner_told = None
         try:
             text, confirmed = await self._set(False)
         except HomeAssistantError as err:

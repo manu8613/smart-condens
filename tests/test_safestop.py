@@ -84,6 +84,9 @@ def _manager(hass, bridge="binary_sensor.bridge", allow_write=True):
         async_schedule_save=lambda: None,
         async_send=send,
     )
+    manager.is_on = lambda key: (
+        bool(manager.cfg.get(key)) and hass.states.is_state(manager.cfg[key], "on")
+    )
     manager.sent = sent
     return manager
 
@@ -435,3 +438,48 @@ async def test_restart_button_needs_a_plug(hass):
     _, stop = _stop(hass)
     with pytest.raises(HomeAssistantError):
         await stop.async_cycle_now()
+
+
+async def test_burner_still_heating_is_reported(hass):
+    manager, stop = _stop(hass)
+    manager.cfg[c.CONF_BURNER_HEATING] = "binary_sensor.burner"
+    stop.enabled = True
+    hass.states.async_set("binary_sensor.bridge", "off")
+    hass.states.async_set("binary_sensor.burner", "on")
+    stop._down_since = time.time() - 16 * 60
+    await stop.async_check()
+    assert stop.held and stop.burner == "esperando"
+    stop._stopped_at = time.time() - 6 * 60
+    await stop.async_check()
+    assert stop.burner == "encendido" and "SIGUE CALENTANDO" in stop.status
+    assert any("SIGUE CALENTANDO" in t for t in manager.sent)
+    told = len(manager.sent)
+    await stop.async_check()
+    assert len(manager.sent) == told  # said once
+    hass.states.async_set("binary_sensor.burner", "off")
+    await stop.async_check()
+    assert stop.burner == "apagado" and "quemador apagado" in stop.status
+
+
+async def test_hot_water_burn_is_not_a_failure(hass):
+    manager, stop = _stop(hass)
+    manager.cfg[c.CONF_BURNER_HEATING] = "binary_sensor.burner"
+    manager.cfg[c.CONF_BURNER_DHW] = "binary_sensor.dhw"
+    stop.enabled = True
+    hass.states.async_set("binary_sensor.bridge", "off")
+    hass.states.async_set("binary_sensor.burner", "on")
+    hass.states.async_set("binary_sensor.dhw", "on")
+    stop._down_since = time.time() - 16 * 60
+    await stop.async_check()
+    stop._stopped_at = time.time() - 6 * 60
+    await stop.async_check()
+    assert stop.burner == "apagado"
+
+
+async def test_without_burner_entity_says_no_data(hass):
+    _, stop = _stop(hass)
+    stop.enabled = True
+    hass.states.async_set("binary_sensor.bridge", "off")
+    stop._down_since = time.time() - 16 * 60
+    await stop.async_check()
+    assert stop.burner == "sin dato"

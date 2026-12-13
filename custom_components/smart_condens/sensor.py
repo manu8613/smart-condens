@@ -142,6 +142,7 @@ HOUSE: tuple[Description, ...] = (
             "held": m.safestop.held,
             "result": m.safestop.result,
             "receiver_cut": m.safestop.receiver_cut,
+            "burner": m.safestop.burner,
             "log": list(m.safestop.log),
         },
     ),
