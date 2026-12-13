@@ -59,6 +59,7 @@ async def test_run_asks_each_message_once_and_keeps_old_values_on_silence(
     c._ask = silent
     await c.async_run()
     assert c.values["HcHours"] == "7"  # nothing answered: keep last week's
+    assert c.due(time.time() + ct.RETRY + 1)  # and try again in an hour
 
 
 def test_storage_round_trip(monkeypatch):

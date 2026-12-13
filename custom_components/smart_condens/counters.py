@@ -14,7 +14,9 @@ import logging
 import time
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from .sniffer import values_of
@@ -52,6 +54,7 @@ MESSAGES = (
 EVERY = 7 * 86400
 ANSWER_TIMEOUT = 10
 GAP = 2  # seconds between two questions, so the bus is never busy for long
+RETRY = 3600  # nothing answered (ebusd or MQTT down): try again in an hour
 
 
 class Counters:
@@ -77,8 +80,17 @@ class Counters:
     def due(self, now: float) -> bool:
         return not self.running and now - self.last_run >= EVERY
 
+    def _mqtt_ready(self) -> bool:
+        hass = getattr(self.manager, "hass", None)
+        if hass is None:
+            return True  # tests without Home Assistant
+        return any(
+            e.state is ConfigEntryState.LOADED
+            for e in hass.config_entries.async_entries("mqtt")
+        )
+
     async def async_maybe_run(self) -> None:
-        if self.due(time.time()):
+        if self.due(time.time()) and self._mqtt_ready():
             await self.async_run()
 
     async def async_run(self) -> None:
@@ -99,10 +111,13 @@ class Counters:
                 await asyncio.sleep(GAP)
         finally:
             self.running = False
+        now = time.time()
         if values:
             self.values = values
+            self.last_run = now
+        else:
+            self.last_run = now - EVERY + RETRY
         self.missing = missing
-        self.last_run = time.time()
         self.manager.async_notify()
         self.manager.async_schedule_save()
 
@@ -120,12 +135,15 @@ class Counters:
             if str(msg.payload) != "":
                 answer.set_result(str(msg.payload))
 
-        unsubscribe = await mqtt.async_subscribe(hass, topic, _received)
+        try:
+            unsubscribe = await mqtt.async_subscribe(hass, topic, _received)
+        except HomeAssistantError:
+            return None
         try:
             await mqtt.async_publish(hass, f"{topic}/get", "")
             async with asyncio.timeout(ANSWER_TIMEOUT):
                 payload = await answer
-        except TimeoutError:
+        except (TimeoutError, HomeAssistantError):
             return None
         finally:
             unsubscribe()
