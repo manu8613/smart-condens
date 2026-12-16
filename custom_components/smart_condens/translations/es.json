@@ -261,6 +261,12 @@
       },
       "boiler_limit": {
         "name": "Tope real de ida"
+      },
+      "pump_speed": {
+        "name": "Velocidad de la bomba (d.15)"
+      },
+      "burner_power": {
+        "name": "Potencia del quemador"
       }
     },
     "number": {
@@ -287,6 +293,9 @@
       },
       "poll_knob": {
         "name": "Sondeo: potenciómetro"
+      },
+      "poll_pump": {
+        "name": "Sondeo: bomba y potencia"
       }
     },
     "select": {

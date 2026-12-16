@@ -1,5 +1,10 @@
 # Cambios
 
+## [0.9.6] - 2026-12-16
+
+- Sondeo a medida: grupo nuevo «Bomba y potencia» (`WPPWMPower`, velocidad real de la bomba, d.15; `ModulationDesired`, modulación pedida al quemador), cada 30 s, saltando lo que ya refresca el regulador.
+- Sensores «Velocidad de la bomba (d.15)» y «Potencia del quemador» (%; 0 con el quemador apagado), con marcadores en «Caldera y calle».
+
 ## [0.9.5] - 2026-12-16
 
 - Bomba (d.14) con `PumpspeedDesired`: deja de ser solo lectura. El valor es el código del ajuste, comprobado en el manual de instalación de Vaillant ecoTEC plus VM/VMW ES (0020144295): 0 = automático, 1 = 53 %, 2 = 60 %, 3 = 70 %, 4 = 85 %, 5 = 100 %. Se muestra y se elige en porcentaje; se envía el código y se comprueba releyendo.

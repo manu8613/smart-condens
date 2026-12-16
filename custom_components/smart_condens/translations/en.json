@@ -261,6 +261,12 @@
       },
       "boiler_limit": {
         "name": "Real flow limit"
+      },
+      "pump_speed": {
+        "name": "Pump speed (d.15)"
+      },
+      "burner_power": {
+        "name": "Burner power"
       }
     },
     "number": {
@@ -287,6 +293,9 @@
       },
       "poll_knob": {
         "name": "Polling: potentiometer"
+      },
+      "poll_pump": {
+        "name": "Polling: pump and power"
       }
     },
     "select": {

@@ -1,12 +1,12 @@
 # Estado
 
-**Versión:** 0.9.3, en `main` (sondeo a medida; `--pollinterval=3600`; bomba también como `PumpspeedDesired`; tope real de ida medido; bomba por código con `PumpspeedDesired`). Release publicada con la versión de `manifest.json`.
+**Versión:** 0.9.3, en `main` (sondeo a medida; `--pollinterval=3600`; bomba también como `PumpspeedDesired`; tope real de ida medido; bomba por código con `PumpspeedDesired`; marcadores de bomba y potencia). Release publicada con la versión de `manifest.json`.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
 
 ## Comprobado
-- 174 pruebas automáticas; todas pasan con Home Assistant 2026.10.4 (Python 3.14). Con Home Assistant 2026.2.3 fallan las de integración que cargan el panel (`frontend.async_panel_exists` no existe ahí). La CI del repo las ejecuta todas.
+- 176 pruebas automáticas; todas pasan con Home Assistant 2026.10.4 (Python 3.14). Con Home Assistant 2026.2.3 fallan las de integración que cargan el panel (`frontend.async_panel_exists` no existe ahí). La CI del repo las ejecuta todas.
 - Sondeo a medida (0.9.0): pruebas de qué pide y cuándo, freno, contadores en curso, solo `get` con carga vacía (comprobado leyendo el código del módulo) y una lectura de principio a fin con MQTT y un ebusd simulado.
 - Diagnóstico real de una instalación (16/12/2026, 70 min de registro): con `--pollinterval=30` por Wi-Fi, 10 lecturas correctas y 117 fallidas, 122 «arbitration won in invalid state»; el regulador lee él solo cada 2-4 min la mayoría de datos (ver `docs/ebusd.md`).
 - Ajuste del desfase (`offsets.py`): Home Assistant 2026.11.3 de pruebas con una integración `tado` simulada y una válvula Zigbee por MQTT: detección, escritura, vuelta al original y reinicio.
