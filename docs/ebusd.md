@@ -1,23 +1,50 @@
-# ebusd: dejar en el bus solo los datos en vivo
+# ebusd junto a un regulador (Tado u otro) en el mismo eBUS
 
-## Por qué
-La integración de Home Assistant de ebusd (`mqtt-hassio.cfg`) trae `filter-seen = 5`: todo mensaje que pase su filtro de nombres se lee del bus de forma periódica, uno cada `--pollinterval` segundos (5 por defecto). Su filtro por defecto incluye `count`, `energy`, `hours`, `starts`, `runtime`…, así que el bus se pasa el día releyendo contadores que casi no cambian, a la vez que el regulador (el Tado) manda sus órdenes.
+## El problema
+ebusd con el adaptador por Wi-Fi (`ens:IP`) y su sondeo propio activo (`--pollinterval`) puede ensuciar el bus que comparte con el regulador. En una instalación real, con el sondeo cada 30 s, durante 70 minutos:
+
+- 10 lecturas correctas de ebusd y 117 fallidas (arbitraje perdido, sin señal, sin respuesta).
+- 122 «arbitration won in invalid state»: el adaptador gana el bus para ebusd cuando ebusd ya ha desistido por la latencia de la Wi-Fi, y el mensaje queda a medias en el bus.
+- 323 «signal lost» y 6 cortes de la conexión TCP con el adaptador.
+
+Los fallos no estaban pegados a los mensajes del regulador (mediana de 15 a 40 s después del último): no es que se pisen al hablar a la vez, es la latencia del enlace con el adaptador. Por eso **no sirve** preguntar «justo después» del regulador.
+
+## Lo que ya llega sin preguntar
+El propio regulador lee la caldera, y ebusd publica esas respuestas solo con escuchar. En esa instalación (Vaillant `bai`, regulador en QQ=10) llegaban así cada 2-4 minutos: `Status01` (ida, retorno, ACS, bomba), `Status02`, `FlowTempDesired`, `Gasvalve`, `CirPump`, `HwcWaterflow`, `HcStarts`, `HcHours`, `HwcStarts`, `HwcHours`, `Currenterror`, `IonisationVoltageLevel` y `WPPWMPower`; y escribía `SetMode` (modo, consigna de ida y de ACS) y `StatusCirPump`.
+
+Solo con sondeo: `WaterPressure`, `Flame`, `Statenumber` (el S.xx de la pantalla), modulación, ventilador, horas de bomba y contadores de energía.
 
 ## Qué hacer
-1. Dejar en el filtro de ebusd solo los datos en vivo. En las opciones del add-on de ebusd, en el campo de opciones extra de la línea de comandos, añadir (una sola línea):
+1. **Apagar el sondeo propio de ebusd.** En las opciones del add-on, en las opciones de línea de comandos, cambiar `--pollinterval=N` por:
 
    ```
-   --mqttvar=filter-name=^FlowTemp$|^ReturnTemp$|^FlowTempDesired$|^HwcTemp$|^HwcTempDesired$|^Flame$|^WaterPressure$|^ModulationDesired$|^SetMode$
+   --pollinterval=0
    ```
 
-   `^` y `$` hacen que el nombre tenga que coincidir entero. Si ya tienes un `filter-name` propio, sustitúyelo por este.
+   Dejar `--scanconfig` (ebusd identifica la caldera una vez al arrancar). Nada más: las entidades de ebusd siguen existiendo; se actualizan cuando el regulador las lee o cuando Smart Condens las pide.
 
-2. Comprobar que siguen existiendo las entidades que Smart Condens usa (ida, retorno, consigna pedida y aplicada, quemador de calefacción y de agua caliente, exterior). Si alguna sale de otro mensaje, añade su nombre exacto a la lista.
+2. **Encender «Sondeo a medida»** en la pestaña «Esnifador» de Smart Condens. Pide a ebusd, con un `get` (solo lectura), lo que el regulador no pide:
 
-3. Los contadores (horas, arranques, energía, encendidos…) los pide Smart Condens una vez a la semana, uno a uno, con un `get` a ebusd (ebusd contesta aunque el mensaje no esté en su filtro). Se ven en la pestaña «Esnifador», sección «Contadores de la caldera (semanal)», y se pueden pedir a mano con «Leer contadores ahora».
+   | Grupo | Mensajes | Cada (por defecto) |
+   |---|---|---|
+   | Llama y estado | `Flame`, `Statenumber` | 30 s |
+   | Ida, retorno y caudal | `Status01`, `HwcWaterflow` | 30 s |
+   | Presión del agua | `WaterPressure` | 120 s |
 
-Al quitar los contadores del filtro desaparecen sus entidades de ebusd en Home Assistant (y su historial deja de crecer).
+   - Si el regulador acaba de refrescar un mensaje, no se pregunta.
+   - Una pregunta cada vez, al menos 5 s entre dos.
+   - Freno: tras 3 preguntas seguidas sin respuesta se para 5 minutos, y el doble cada vez (hasta 30 min). Una respuesta lo suelta.
+   - Un mensaje que no contesta 5 veces seguidas se deja de pedir hasta reiniciar (la caldera no lo tiene).
+   - No pregunta mientras se leen los contadores semanales.
+   - El sensor «Qué hace la caldera» traduce `Statenumber`: calefacción (S.1-S.8), agua caliente (S.10-S.17, S.20-S.24), bloqueada por el regulador (S.30, S.31, S.36, S.39-S.42) o en espera. Orientativo: los códigos cambian algo según el modelo.
+
+3. **Los contadores** (horas, arranques, energía…) se siguen pidiendo una vez a la semana (sección «Contadores de la caldera»).
+
+4. **Mejorar el enlace con el adaptador.** Cada pregunta que se pierde por la Wi-Fi puede dejar basura en el bus. Si no hay cable (el adaptador C6 admite un módulo Ethernet USR-ES1), mejorar la cobertura donde está la caldera y vigilar en la tabla del sondeo cuántas preguntas se contestan.
+
+## Volver atrás
+Apagar «Sondeo a medida» y volver a poner `--pollinterval` como estaba.
 
 ## Sin comprobar
-- Los nombres de mensajes vienen de ebusd-configuration (Vaillant, `bai`). Un modelo concreto puede no tener alguno; ese simplemente no aparece.
-- El nombre exacto del campo de opciones extra depende de la versión del add-on.
+- Que ebusd conteste un `get` de un mensaje que no está en el filtro de su integración de Home Assistant. Si se usa `filter-name`, incluir los mensajes de la tabla.
+- Los nombres vienen de ebusd-configuration (Vaillant, `bai`). Otro modelo puede no tener alguno; simplemente no contesta.

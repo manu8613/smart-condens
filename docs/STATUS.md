@@ -1,12 +1,14 @@
 # Estado
 
-**Versión:** 0.8.5, en `main` (incluye 0.8.2 a 0.8.5). Release publicada con la versión de `manifest.json`.
+**Versión:** 0.9.0, en `main` (sondeo a medida). Release publicada con la versión de `manifest.json`.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
 
 ## Comprobado
-- 122 pruebas automáticas. En un entorno con Home Assistant 2026.2.3, 28 pruebas de integración (panel y desfase) fallan también en `main` por `frontend.async_panel_exists`; las 94 restantes pasan. La CI del repo las ejecuta todas.
+- 168 pruebas automáticas; todas pasan con Home Assistant 2026.10.4 (Python 3.14). Con Home Assistant 2026.2.3 fallan las de integración que cargan el panel (`frontend.async_panel_exists` no existe ahí). La CI del repo las ejecuta todas.
+- Sondeo a medida (0.9.0): pruebas de qué pide y cuándo, freno, contadores en curso, solo `get` con carga vacía (comprobado leyendo el código del módulo) y una lectura de principio a fin con MQTT y un ebusd simulado.
+- Diagnóstico real de una instalación (16/12/2026, 70 min de registro): con `--pollinterval=30` por Wi-Fi, 10 lecturas correctas y 117 fallidas, 122 «arbitration won in invalid state»; el regulador lee él solo cada 2-4 min la mayoría de datos (ver `docs/ebusd.md`).
 - Ajuste del desfase (`offsets.py`): Home Assistant 2026.11.3 de pruebas con una integración `tado` simulada y una válvula Zigbee por MQTT: detección, escritura, vuelta al original y reinicio.
 - Parámetros del ajuste elegidos con una simulación sencilla de válvula, radiador y estancia (no se guarda en el repo).
 - Gas TUR (`gastur.py`): depende de los atributos de su sensor de precio (`historial`, `iva`, `impuesto_hidrocarburos`, `alquiler_contador_dia`, `factor_conversion`).
@@ -15,7 +17,8 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Marcadores sin dato (0.4.1) comprobados en ese Home Assistant.
 
 ## Sin comprobar
-- Contadores semanales (0.8.5): probados con respuestas simuladas. Sin comprobar qué contadores tiene esta caldera ni el campo exacto del add-on para el filtro de `docs/ebusd.md`.
+- Sondeo a medida con una caldera real: cuántas preguntas se contestan por Wi-Fi, si `Statenumber` y `Flame` llegan en el formato esperado y si con `--pollinterval=0` el bus queda limpio. Los códigos S.xx de «Qué hace la caldera» son orientativos.
+- Contadores semanales (0.8.5): probados con respuestas simuladas. En la instalación real, el regulador ya lee él solo `HcStarts`, `HcHours`, `HwcStarts` y `HwcHours`; el resto, sin comprobar.
 - Enchufe del receptor (0.8.4): probado con un enchufe simulado. Sin comprobar en casa: que el enchufe alimente solo al receptor; qué hace la caldera sin regulador en el eBUS (otras Vaillant vuelven a su mando a los 9-16 min; la parada repite `disablehc` cada 20 s); la comprobación por el quemador con la entidad real de «quemador de calefacción».
 - Escritura de `-` para un campo `null` de `SetMode` (0.8.1): el formato real de lectura ya está visto (JSON plano con `value`), pero que ebusd acepte `-` al escribir `hwcflowtempdesired` no se ha comprobado; si no lo acepta, no se envía nada que cambie la caldera y la relectura lo dice.
 - Esnifador (`sniffer.py`): probado con mensajes simulados, no con ebusd ni el Tado reales. Pendiente de ver: qué mensajes publica de verdad ebusd (su publicación está filtrada y `SetMode` es pasivo), si el add-on deja leer su registro (`/addons/<id>/logs` con el token de Supervisor) y si el ping está disponible en el contenedor de Home Assistant. Solo lee: no hay ninguna publicación MQTT en el módulo (lo comprueba una prueba).
@@ -33,6 +36,7 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Aciertos de la detección automática en una instalación real.
 
 ## Pendiente
+- En la instalación real: `--pollinterval=0`, encender el sondeo a medida y comparar el registro de ebusd y los cortes del receptor con el diagnóstico del 16/12.
 - Primera lectura real con «Leer de la caldera» (sin escritura activada).
 - Valorar subir el mínimo de Home Assistant en `hacs.json`.
 - Observar 2-3 días antes de pasar a Automático.

@@ -242,6 +242,19 @@
       },
       "counters_status": {
         "name": "Contadores de la caldera"
+      },
+      "poll_status": {
+        "name": "Sondeo a medida"
+      },
+      "boiler_activity": {
+        "name": "Qué hace la caldera",
+        "state": {
+          "heating": "Calefacción",
+          "dhw": "Agua caliente",
+          "idle": "En espera",
+          "blocked": "Bloqueada por el regulador",
+          "unknown": "Sin dato"
+        }
       }
     },
     "number": {
@@ -256,6 +269,15 @@
       },
       "safestop_delay": {
         "name": "Espera antes de parar (minutos)"
+      },
+      "poll_fast": {
+        "name": "Sondeo: llama y estado"
+      },
+      "poll_temps": {
+        "name": "Sondeo: ida, retorno y caudal"
+      },
+      "poll_pressure": {
+        "name": "Sondeo: presión del agua"
       }
     },
     "select": {
@@ -337,6 +359,9 @@
       },
       "safestop": {
         "name": "Parada de seguridad automática"
+      },
+      "poller": {
+        "name": "Sondeo a medida"
       }
     }
   }

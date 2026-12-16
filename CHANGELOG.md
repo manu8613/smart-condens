@@ -1,5 +1,13 @@
 # Cambios
 
+## [0.9.0] - 2026-12-16
+
+- Sondeo a medida (`poller.py`), apagado por defecto: con el sondeo propio de ebusd apagado (`--pollinterval=0`), pide a ebusd con un `get` (solo lectura) lo que el regulador no pide: llama y estado (`Flame`, `Statenumber`, cada 30 s), ida, retorno y caudal (`Status01`, `HwcWaterflow`, cada 30 s) y presión del agua (`WaterPressure`, cada 120 s). Ritmos ajustables. No pregunta lo que el regulador acaba de refrescar; una pregunta cada vez y al menos 5 s entre dos; tras 3 preguntas sin respuesta se frena 5 min (el doble cada vez, hasta 30 min); deja de pedir un mensaje que no contesta 5 veces seguidas; espera si se están leyendo los contadores. Interruptor, tres números y un sensor con su tabla en la pestaña «Esnifador», sección nueva «Sondeo a medida».
+- Sensor «Qué hace la caldera» a partir de `Statenumber` (S.xx): calefacción, agua caliente, en espera o bloqueada por el regulador, con el código en el atributo `code`.
+- Contadores semanales: `CounterStartattempts1` y `CounterStartattempts2` se pedían con otra mayúscula y nunca se recibían.
+- `docs/ebusd.md` reescrito con lo medido en una instalación real: el sondeo de ebusd por Wi-Fi falla y ensucia el bus por la latencia, no por coincidir con el regulador; qué llega sin preguntar y cómo pasar a `--pollinterval=0` con el sondeo a medida.
+- Compatible con 0.8.x: no cambia opciones ni entidades existentes; lo nuevo empieza apagado.
+
 ## [0.8.5] - 2026-12-14
 
 - Contadores de la caldera una vez a la semana (`counters.py`): horas, arranques, tiempos de encendido, desactivaciones, horas hasta el mantenimiento y energía se piden a ebusd uno a uno (2 s entre cada uno), cada 7 días, con un `get`. Solo lee. Se ven en la pestaña «Esnifador» y hay un botón «Leer contadores ahora». Si un contador no contesta, se queda el valor de la semana anterior.

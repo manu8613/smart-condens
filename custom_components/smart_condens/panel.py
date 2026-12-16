@@ -32,6 +32,12 @@ HOUSE_KEYS = {
     "sniffer_status": "sensor",
     "counters_status": "sensor",
     "read_counters": "button",
+    "poller": "switch",
+    "poll_fast": "number",
+    "poll_temps": "number",
+    "poll_pressure": "number",
+    "poll_status": "sensor",
+    "boiler_activity": "sensor",
     "sniffer_filter": "select",
     "safestop_test": "button",
     "safestop_now": "button",
@@ -164,6 +170,19 @@ def _button(entity: str, name: str, icon: str, confirm: str | None = None) -> di
         "hold_action": {"action": "none"},
         "grid_options": {"columns": "full", "rows": 2},
     }
+
+
+def _activity(entity: str) -> str:
+    """Jinja: what the boiler is doing, in words, with its S.xx code."""
+    names = (
+        "{'heating':'Calefacción','dhw':'Agua caliente','idle':'En espera',"
+        "'blocked':'Bloqueada por el regulador','unknown':'Sin dato'}"
+    )
+    return (
+        f"{{{{ {names}.get(states('{entity}'), '—') }}}}"
+        f"{{% if state_attr('{entity}','code') is not none %}} "
+        f"(S.{{{{ state_attr('{entity}','code') }}}}){{% endif %}}"
+    )
 
 
 def _show(entity: str) -> str:
@@ -858,7 +877,34 @@ def build_panel(
         ),
         _button(house["read_counters"], "Leer contadores ahora", "mdi:counter"),
     ]
+    poll = house["poll_status"]
+    poll_cards: list[dict[str, Any]] = [
+        _markdown(
+            "Con el sondeo propio de ebusd apagado (`--pollinterval=0`), pide a ebusd "
+            "**solo lo que el Tado no pide**, una lectura cada vez. Si un dato lo acaba "
+            "de refrescar el Tado, no se pregunta. Si ebusd deja de contestar, se frena "
+            "un rato (ver `docs/ebusd.md`).\n\n"
+            f"**{_show(poll)}**\n\nCaldera: **{_activity(house['boiler_activity'])}**\n\n"
+            "| Mensaje | Qué | Cada | Visto hace | Por | Valor | |\n"
+            "|---|---|---|---|---|---|---|\n"
+            f"{{% for r in state_attr('{poll}','table') or [] %}}"
+            "| {{ r.mensaje }} | {{ r.grupo }} | {{ r.cada }} | {{ r.visto }} | "
+            "{{ r.por }} | {{ r.valor }} | {{ r.nota }} |\n{% endfor %}"
+        ),
+        _full(
+            {
+                "type": "entities",
+                "entities": [
+                    {"entity": house["poller"], "name": "Sondeo a medida"},
+                    {"entity": house["poll_fast"], "name": "Llama y estado (s)"},
+                    {"entity": house["poll_temps"], "name": "Ida, retorno y caudal (s)"},
+                    {"entity": house["poll_pressure"], "name": "Presión del agua (s)"},
+                ],
+            }
+        ),
+    ]
     sniffer_view = [
+        _section("Sondeo a medida", "mdi:timer-sync", poll_cards, 2),
         _section("Esnifador", "mdi:ear-hearing", sniffer_cards, 2),
         _section("Mensajes de ebusd", "mdi:table", summary_cards, 2),
         _section("Contadores de la caldera (semanal)", "mdi:counter", counter_cards, 2),

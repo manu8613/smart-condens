@@ -1,4 +1,4 @@
-"""One switch per room: include it in the automatic offset correction."""
+"""Switches: offset correction per room, safety stop and polling on demand."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     manager = entry.runtime_data
-    async_add_entities([SafeStopSwitch(manager)])
+    async_add_entities([SafeStopSwitch(manager), PollerSwitch(manager)])
     for room, data in manager.rooms.items():
         if data.get(c.CONF_TEMP):
             async_add_entities(
@@ -61,3 +61,24 @@ class SafeStopSwitch(SmartCondensEntity, SwitchEntity):
         self.manager.safestop.enabled = False
         self.manager.async_schedule_save()
         await self.manager.safestop.async_check()
+
+
+class PollerSwitch(SmartCondensEntity, SwitchEntity):
+    """Ask ebusd, one read at a time, for what the controller does not ask for."""
+
+    def __init__(self, manager: Manager) -> None:
+        super().__init__(manager, "poller")
+
+    @property
+    def is_on(self) -> bool:
+        return self.manager.poller.enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self.manager.poller.enabled = True
+        self.manager.async_notify()
+        self.manager.async_schedule_save()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.manager.poller.enabled = False
+        self.manager.async_notify()
+        self.manager.async_schedule_save()

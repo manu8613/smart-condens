@@ -16,7 +16,7 @@ from homeassistant.const import PERCENTAGE, UnitOfPower, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import calc, comms
+from . import calc, comms, poller
 from . import const as c
 from .entity import SmartCondensEntity
 from .manager import Manager, SmartCondensConfigEntry
@@ -153,6 +153,18 @@ HOUSE: tuple[Description, ...] = (
             "counters": m.counters.table(),
             "missing": m.counters.missing,
         },
+    ),
+    Description(
+        key="poll_status",
+        value=lambda m: m.poller.status()[:255],
+        extra=lambda m: {"table": m.poller.table()},
+    ),
+    Description(
+        key="boiler_activity",
+        value=lambda m: poller.current_activity(m)[0],
+        extra=lambda m: {"code": poller.current_activity(m)[1]},
+        device_class=SensorDeviceClass.ENUM,
+        options=list(poller.ACTIVITY),
     ),
     Description(
         key="sniffer_status",
