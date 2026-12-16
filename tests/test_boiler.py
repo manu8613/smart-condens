@@ -199,35 +199,44 @@ async def test_unrecognised_answer_is_shown(hass, ebusd, hass_admin_user):
     assert "PumpspeedDesired = 3" in manager.boiler.status
 
 
-async def test_display_setting_limits_the_flow(hass, ebusd, hass_admin_user):
-    """d.71 is only the top of the display range: the lower of both wins."""
+async def test_measured_limit_below_d71(hass, ebusd, hass_admin_user):
+    """The boiler applies 55 while asked 75 with d.71 at 75: another limit, measured."""
     ebusd.registers["FlowsetHcMax"] = "75"
-    ebusd.registers["FlowSetPotmeter"] = "55"
+    ebusd.registers["FlowSetPotmeter"] = "49.25"  # as seen on a real boiler
     entry = make_entry()
     manager = await _setup(hass, entry)
+    manager.flow_set = 55
+    manager.sniffer._last["SetMode"] = {"hcmode": "auto", "flowtempdesired": "75.0"}
+    manager.sniffer._last["FlowTempDesired"] = {"value": "55.00"}
     await _press(hass, entry, "read_boiler", hass_admin_user)
-    assert manager.boiler.knob == 55
-    assert manager.boiler.limit == 55
-    assert manager.flow_set == 55  # the note follows the boiler
-    assert "limita por debajo de d.71" in manager.boiler.status
+    assert manager.boiler.knob == 49.25  # shown, never used
+    assert manager.boiler.measured == 55
+    assert manager.boiler.limit == 55 and manager.boiler.hidden_limit == 55
+    assert manager.flow_set == 55
+    assert "otro límite" in manager.boiler.status
     state = hass.states.get(_entity(hass, entry, "sensor", "boiler_limit"))
     assert float(state.state) == 55 and state.attributes["note"]
-    # d.71 down to 55 and the display at its top: d.71 rules, no warning
-    ebusd.registers["FlowsetHcMax"] = "55"
-    ebusd.registers["FlowSetPotmeter"] = "75"
-    await _press(hass, entry, "read_boiler", hass_admin_user)
-    assert manager.boiler.limit == 55 and manager.boiler.limit_note == ""
-    assert manager.flow_set == 55
+    # asked for less than the limit: nothing learned, nothing lost
+    manager.sniffer._last["SetMode"]["flowtempdesired"] = "45.0"
+    manager.sniffer._last["FlowTempDesired"] = {"value": "45.00"}
+    manager.boiler.check_limit()
+    assert manager.boiler.measured == 55
+    # the boiler goes above it: it was not a limit any more
+    manager.sniffer._last["SetMode"]["flowtempdesired"] = "70.0"
+    manager.sniffer._last["FlowTempDesired"] = {"value": "70.00"}
+    manager.boiler.check_limit()
+    assert manager.boiler.measured is None and manager.boiler.limit == 75
 
 
-async def test_without_display_setting_nothing_changes(hass, ebusd, hass_admin_user):
+async def test_without_measure_the_note_is_kept(hass, ebusd, hass_admin_user):
     entry = make_entry()
     manager = await _setup(hass, entry)
-    before = manager.flow_set
+    manager.flow_set = 52
     manager.boiler.set_knob("abc")
     manager.boiler.set_knob(150)
     assert manager.boiler.knob is None
     await _press(hass, entry, "read_boiler", hass_admin_user)
-    assert manager.boiler.knob is None
+    assert manager.boiler.measured is None
     assert manager.boiler.limit == 65  # d.71 alone
-    assert manager.flow_set in (before, 65)
+    assert manager.flow_set == 52  # a hand-written note is not overwritten
+    assert manager.boiler.limit_note == ""

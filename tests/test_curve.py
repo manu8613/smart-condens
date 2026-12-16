@@ -77,7 +77,7 @@ class FakeBoiler:
         self.proposed = {"flow_max": None}
         self.on_applied = None
         self.reads = 0
-        self.knob = None
+        self.hidden_limit = None
 
     async def async_refresh(self):
         self.reads += 1
@@ -158,14 +158,14 @@ def test_outdoor_sensor_must_have_reported_recently():
     assert not curve.sensor_fresh(None, now)
 
 
-async def test_curve_does_not_propose_above_the_display_setting(hass):
-    """With the boiler's display lower than the proposal, d.71 would change nothing."""
+async def test_curve_does_not_propose_above_a_measured_limit(hass):
+    """With the boiler held lower than the proposal by itself, d.71 changes nothing."""
     manager = _manager(hass, **{c.CONF_CURVE: True})
-    manager.boiler.knob = 55.0
+    manager.boiler.hidden_limit = 55.0
     cur = curve.Curve(manager)
     now = time.time()
     cur.samples = [[now - i * 300, -3.0] for i in range(72)]
     await cur.async_step()
     assert manager.boiler.proposed["flow_max"] is None
     assert cur.proposal is None
-    assert "pantalla" in cur.status and "55" in cur.status
+    assert "no pasa de 55" in cur.status

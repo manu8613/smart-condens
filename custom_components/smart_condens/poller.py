@@ -51,7 +51,7 @@ GROUPS = (
     Group("fast", "Llama y estado", ("Flame", "Statenumber"), 30, 10, 600),
     Group("temps", "Ida, retorno y caudal", ("Status01", "HwcWaterflow"), 30, 10, 600),
     Group("pressure", "Presión del agua", ("WaterPressure",), 120, 30, 3600),
-    Group("knob", "Ajuste de la pantalla", ("FlowSetPotmeter",), 600, 60, 3600),
+    Group("knob", "Potenciómetro (sin comprobar)", ("FlowSetPotmeter",), 600, 60, 3600),
 )
 GROUP_OF = {m: g for g in GROUPS for m in g.messages}
 
@@ -154,6 +154,7 @@ class Poller:
         )
 
     async def _tick(self, _now: Any = None) -> None:
+        self.manager.boiler.check_limit()
         await self.async_step(time.time())
 
     async def async_step(self, now: float) -> str | None:

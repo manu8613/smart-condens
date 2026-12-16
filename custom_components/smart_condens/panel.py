@@ -645,7 +645,7 @@ def build_panel(
                 "entities": [
                     {"entity": house["boiler_flow_max"], "name": "Tope ida (°C)"},
                     {"entity": house["boiler_pump"], "name": "Bomba (%)"},
-                    {"entity": house["boiler_knob"], "name": "Pantalla de la caldera (°C)"},
+                    {"entity": house["boiler_knob"], "name": "Potenciómetro (ebusd, sin comprobar)"},
                     {"entity": house["boiler_limit"], "name": "Tope real de ida (°C)"},
                 ],
             }
@@ -904,7 +904,7 @@ def build_panel(
                     {"entity": house["poll_fast"], "name": "Llama y estado (s)"},
                     {"entity": house["poll_temps"], "name": "Ida, retorno y caudal (s)"},
                     {"entity": house["poll_pressure"], "name": "Presión del agua (s)"},
-                    {"entity": house["poll_knob"], "name": "Ajuste de la pantalla (s)"},
+                    {"entity": house["poll_knob"], "name": "Potenciómetro (s)"},
                 ],
             }
         ),
