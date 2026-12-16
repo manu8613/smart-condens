@@ -1,5 +1,10 @@
 # Cambios
 
+## [0.9.2] - 2026-12-16
+
+- Bomba (d.14): en algunas calderas ebusd-configuration la llama `PumpspeedDesired` (mismo registro 0xa1, en `bai.0010011701`, HW 5502, y otros) en vez de `PumpPowerDesired`, y Smart Condens no la leía. Ahora prueba los dos nombres y recuerda el que contesta. Con `PumpspeedDesired` queda en **solo lectura** hasta comprobar su escala en una caldera real (`percent0` en vez de la lista auto/53/60/70/85/100).
+- «Leer de la caldera» muestra el valor en bruto si la respuesta no se reconoce, para poder comprobar la escala.
+
 ## [0.9.1] - 2026-12-16
 
 - Corrección de la guía: ebusd no arranca con `--scanconfig` y `--pollinterval=0` (`invalid arguments`, comprobado en ebusd 26.1). `docs/ebusd.md` y el texto de la sección «Sondeo a medida» indican ahora `--pollinterval=3600` (el máximo: como mucho un mensaje por hora, y ebusd se salta lo que ya se haya actualizado en ese intervalo). Si ya pusiste 0 y el add-on no arranca, cámbialo a 3600.

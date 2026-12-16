@@ -38,6 +38,9 @@ class Param:
     maximum: float = 0
     read_range: tuple[float, float] = (0, 0)
     options: tuple[str, ...] = ()
+    # Same register under another name in other ebusd-configuration files. Read
+    # only: its scale has to be checked on a real boiler before writing to it.
+    read_only_names: tuple[str, ...] = ()
 
 
 PARAMS: dict[str, Param] = {
@@ -62,6 +65,8 @@ PARAMS: dict[str, Param] = {
         label="Potencia de la bomba (d.14)",
         unit="%",
         options=("auto", "53", "60", "70", "85", "100"),
+        # bai.0010011701 (HW 5502) and others: d.14 is PumpspeedDesired (0xa1, percent0)
+        read_only_names=("PumpspeedDesired",),
         touches=(
             "El ajuste de instalador d.14: la velocidad de la bomba de calefacción. "
             "En monotubo, menos caudal deja más fríos los últimos radiadores del "
@@ -143,6 +148,9 @@ class Boiler:
         self.values: dict[str, str | None] = dict.fromkeys(PARAMS)
         self.proposed: dict[str, str | None] = dict.fromkeys(PARAMS)
         self.pending: Pending | None = None
+        # Name that answered for each setting, and its raw value
+        self.source: dict[str, str | None] = dict.fromkeys(PARAMS)
+        self.raw: dict[str, str | None] = dict.fromkeys(PARAMS)
         self.status = "Sin leer"
         self.log: list[str] = []
         self._lock = asyncio.Lock()
@@ -152,14 +160,14 @@ class Boiler:
         self.on_applied: Callable[[str, str], None] | None = None
 
     async def _async_request(
-        self, param: Param, action: str, payload: str
+        self, param: Param, action: str, payload: str, name: str | None = None
     ) -> str | None:
         """Publish topic/get or topic/set and wait for ebusd to answer on topic."""
         from homeassistant.components import mqtt
 
         if not await mqtt.async_wait_for_mqtt_client(self.hass):
             raise HomeAssistantError("MQTT no está disponible en Home Assistant")
-        topic = f"{self.base}/{param.message}"
+        topic = f"{self.base}/{name or param.message}"
         answer: asyncio.Future[str] = self.hass.loop.create_future()
 
         @callback
@@ -188,8 +196,25 @@ class Boiler:
             unsubscribe()
 
     async def _async_read(self, param: Param) -> str | None:
-        """Ask ebusd to read the register from the boiler right now."""
-        return await self._async_request(param, "get", "")
+        """Ask ebusd to read the register from the boiler right now.
+
+        Tries the name that answered last time first, then the others.
+        """
+        names = [param.message, *param.read_only_names]
+        if (known := self.source.get(param.key)) in names:
+            names.remove(known)
+            names.insert(0, known)
+        for name in names:
+            value = await self._async_request(param, "get", "", name)
+            if value is not None:
+                self.source[param.key], self.raw[param.key] = name, value
+                return value
+        return None
+
+    def read_only(self, key: str) -> bool:
+        """The boiler answered under a name whose scale is not checked yet."""
+        source = self.source.get(key)
+        return source is not None and source != PARAMS[key].message
 
     async def async_refresh(self) -> None:
         async with self._lock:
@@ -206,6 +231,20 @@ class Boiler:
                 if ok
                 else "La caldera no responde a estos ajustes por ebusd"
             )
+            odd = [
+                f"{self.source[k]} = {self.raw[k]}"
+                for k in PARAMS
+                if self.values[k] is None and self.raw[k] is not None
+            ]
+            if odd:
+                self.status += " · Respuesta sin reconocer: " + ", ".join(odd)
+            fixed = [
+                f"{PARAMS[k].label} se lee como {self.source[k]} (solo lectura)"
+                for k in PARAMS
+                if self.read_only(k)
+            ]
+            if fixed:
+                self.status += " · " + ", ".join(fixed)
         self._notify()
 
     async def async_prepare(self, key: str) -> None:
@@ -230,6 +269,13 @@ class Boiler:
         async with self._lock:
             self._clear_pending()
             old = await self._async_read(param)
+            if self.read_only(key):
+                self.status = (
+                    f"En esta caldera «{param.label}» es {self.source[key]}: "
+                    "solo lectura hasta comprobar su escala"
+                )
+                self._notify()
+                raise HomeAssistantError(self.status)
             self.values[key] = old if old and plausible(param, old) else None
             if self.values[key] is None:
                 self.status = f"No se puede leer «{param.label}»: no se prepara nada"
