@@ -197,3 +197,37 @@ async def test_unrecognised_answer_is_shown(hass, ebusd, hass_admin_user):
     await _press(hass, entry, "read_boiler", hass_admin_user)
     assert manager.boiler.values["pump"] is None
     assert "PumpspeedDesired = 3" in manager.boiler.status
+
+
+async def test_display_setting_limits_the_flow(hass, ebusd, hass_admin_user):
+    """d.71 is only the top of the display range: the lower of both wins."""
+    ebusd.registers["FlowsetHcMax"] = "75"
+    ebusd.registers["FlowSetPotmeter"] = "55"
+    entry = make_entry()
+    manager = await _setup(hass, entry)
+    await _press(hass, entry, "read_boiler", hass_admin_user)
+    assert manager.boiler.knob == 55
+    assert manager.boiler.limit == 55
+    assert manager.flow_set == 55  # the note follows the boiler
+    assert "limita por debajo de d.71" in manager.boiler.status
+    state = hass.states.get(_entity(hass, entry, "sensor", "boiler_limit"))
+    assert float(state.state) == 55 and state.attributes["note"]
+    # d.71 down to 55 and the display at its top: d.71 rules, no warning
+    ebusd.registers["FlowsetHcMax"] = "55"
+    ebusd.registers["FlowSetPotmeter"] = "75"
+    await _press(hass, entry, "read_boiler", hass_admin_user)
+    assert manager.boiler.limit == 55 and manager.boiler.limit_note == ""
+    assert manager.flow_set == 55
+
+
+async def test_without_display_setting_nothing_changes(hass, ebusd, hass_admin_user):
+    entry = make_entry()
+    manager = await _setup(hass, entry)
+    before = manager.flow_set
+    manager.boiler.set_knob("abc")
+    manager.boiler.set_knob(150)
+    assert manager.boiler.knob is None
+    await _press(hass, entry, "read_boiler", hass_admin_user)
+    assert manager.boiler.knob is None
+    assert manager.boiler.limit == 65  # d.71 alone
+    assert manager.flow_set in (before, 65)

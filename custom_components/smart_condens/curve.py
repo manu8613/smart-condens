@@ -149,6 +149,13 @@ class Curve:
         self.status = decision.reason
         if decision.value is None:
             return
+        knob = getattr(boiler, "knob", None)
+        if knob is not None and decision.value > knob:
+            self.status = (
+                f"{decision.reason}. No se propone: la pantalla de la caldera "
+                f"limita a {knob:g} °C; súbela al máximo para que mande d.71"
+            )
+            return
         last = self.proposal
         if (
             last

@@ -11,6 +11,7 @@ Integración de Home Assistant para ver si la temperatura de ida de una caldera 
 - **Gas:** kWh por grado-día antes y después de un cambio, coste diario y cuánto sube o baja. Con [Gas TUR](https://github.com/manu8613/gas-tur), sus precios y costes.
 - **Ajustar caldera** (opcional): tope de ida (d.71) y potencia de la bomba (d.14) por ebusd, siempre con confirmación.
 - **Esnifador y sondeo a medida** (opcional): lo que pasa en el eBUS y, con el sondeo propio de ebusd apagado, lectura solo de lo que el regulador no pide (llama, estado, ida, retorno, caudal y presión), sin cargar el bus. Ver [docs/ebusd.md](docs/ebusd.md).
+- **Tope real de ida**: lee el ajuste de la pantalla de la caldera y avisa si limita por debajo de d.71. Ver [docs/tope-ida.md](docs/tope-ida.md).
 
 Solo usa tarjetas propias de Home Assistant. Los textos de los indicadores están en español.
 

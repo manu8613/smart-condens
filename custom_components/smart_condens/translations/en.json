@@ -255,6 +255,12 @@
           "blocked": "Blocked by the controller",
           "unknown": "No data"
         }
+      },
+      "boiler_knob": {
+        "name": "Boiler display setting"
+      },
+      "boiler_limit": {
+        "name": "Real flow limit"
       }
     },
     "number": {
@@ -278,6 +284,9 @@
       },
       "poll_pressure": {
         "name": "Polling: water pressure"
+      },
+      "poll_knob": {
+        "name": "Polling: display setting"
       }
     },
     "select": {

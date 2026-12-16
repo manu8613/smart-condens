@@ -1,5 +1,13 @@
 # Cambios
 
+## [0.9.3] - 2026-12-16
+
+- Tope real de ida: se lee el ajuste de calefacción de la pantalla de la caldera (`FlowSetPotmeter`, solo lectura) con «Leer de la caldera» y con el sondeo a medida (grupo nuevo «Ajuste de la pantalla», cada 10 min). La caldera usa el menor entre d.71 (`FlowsetHcMax`, que es el tope del rango de la pantalla) y la pantalla.
+- Sensores nuevos «Ajuste de la pantalla de la caldera» y «Tope real de ida» (con el aviso en el atributo `note`); se ven en «Ahora en la caldera».
+- «Ida fijada en la caldera» se rellena sola con el tope real cuando la caldera lo da; si no lo da, sigue siendo una anotación a mano.
+- Aviso si la pantalla limita por debajo de d.71: cambiar d.71 por encima no tendría efecto. La curva por temperatura exterior no propone subir por encima de la pantalla.
+- `docs/tope-ida.md`: cómo dejar que mande d.71.
+
 ## [0.9.2] - 2026-12-16
 
 - Bomba (d.14): en algunas calderas ebusd-configuration la llama `PumpspeedDesired` (mismo registro 0xa1, en `bai.0010011701`, HW 5502, y otros) en vez de `PumpPowerDesired`, y Smart Condens no la leía. Ahora prueba los dos nombres y recuerda el que contesta. Con `PumpspeedDesired` queda en **solo lectura** hasta comprobar su escala en una caldera real (`percent0` en vez de la lista auto/53/60/70/85/100).

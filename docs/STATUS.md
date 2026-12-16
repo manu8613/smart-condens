@@ -1,12 +1,12 @@
 # Estado
 
-**Versión:** 0.9.2, en `main` (sondeo a medida; `--pollinterval=3600`; bomba también como `PumpspeedDesired`). Release publicada con la versión de `manifest.json`.
+**Versión:** 0.9.3, en `main` (sondeo a medida; `--pollinterval=3600`; bomba también como `PumpspeedDesired`; tope real de ida con la pantalla). Release publicada con la versión de `manifest.json`.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
 
 ## Comprobado
-- 170 pruebas automáticas; todas pasan con Home Assistant 2026.10.4 (Python 3.14). Con Home Assistant 2026.2.3 fallan las de integración que cargan el panel (`frontend.async_panel_exists` no existe ahí). La CI del repo las ejecuta todas.
+- 174 pruebas automáticas; todas pasan con Home Assistant 2026.10.4 (Python 3.14). Con Home Assistant 2026.2.3 fallan las de integración que cargan el panel (`frontend.async_panel_exists` no existe ahí). La CI del repo las ejecuta todas.
 - Sondeo a medida (0.9.0): pruebas de qué pide y cuándo, freno, contadores en curso, solo `get` con carga vacía (comprobado leyendo el código del módulo) y una lectura de principio a fin con MQTT y un ebusd simulado.
 - Diagnóstico real de una instalación (16/12/2026, 70 min de registro): con `--pollinterval=30` por Wi-Fi, 10 lecturas correctas y 117 fallidas, 122 «arbitration won in invalid state»; el regulador lee él solo cada 2-4 min la mayoría de datos (ver `docs/ebusd.md`).
 - Ajuste del desfase (`offsets.py`): Home Assistant 2026.11.3 de pruebas con una integración `tado` simulada y una válvula Zigbee por MQTT: detección, escritura, vuelta al original y reinicio.
@@ -17,6 +17,7 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Marcadores sin dato (0.4.1) comprobados en ese Home Assistant.
 
 ## Sin comprobar
+- Que `FlowSetPotmeter` conteste por ebusd en una caldera real, y que con la pantalla al máximo la ida siga a d.71 (definición: d.71 es la posición máxima del potenciómetro).
 - Escala de `PumpspeedDesired` (d.14 en `bai.0010011701` y otros): si devuelve el porcentaje (53-100) o el código (0-5). Hasta saberlo, la bomba es de solo lectura en esas calderas.
 - Sondeo a medida con una caldera real: cuántas preguntas se contestan por Wi-Fi, si `Statenumber` y `Flame` llegan en el formato esperado y si con `--pollinterval=3600` el bus queda limpio. Los códigos S.xx de «Qué hace la caldera» son orientativos.
 - Contadores semanales (0.8.5): probados con respuestas simuladas. En la instalación real, el regulador ya lee él solo `HcStarts`, `HcHours`, `HwcStarts` y `HwcHours`; el resto, sin comprobar.

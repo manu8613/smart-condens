@@ -30,6 +30,7 @@ Solo con sondeo: `WaterPressure`, `Flame`, `Statenumber` (el S.xx de la pantalla
    | Llama y estado | `Flame`, `Statenumber` | 30 s |
    | Ida, retorno y caudal | `Status01`, `HwcWaterflow` | 30 s |
    | Presión del agua | `WaterPressure` | 120 s |
+   | Ajuste de la pantalla | `FlowSetPotmeter` | 600 s |
 
    - Si el regulador acaba de refrescar un mensaje, no se pregunta.
    - Una pregunta cada vez, al menos 5 s entre dos.
