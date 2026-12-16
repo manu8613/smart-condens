@@ -41,6 +41,9 @@ HOUSE_KEYS = {
     "poll_pressure": "number",
     "poll_status": "sensor",
     "boiler_activity": "sensor",
+    "pump_speed": "sensor",
+    "burner_power": "sensor",
+    "poll_pump": "number",
     "sniffer_filter": "select",
     "safestop_test": "button",
     "safestop_now": "button",
@@ -503,6 +506,29 @@ def build_panel(
                     ],
                 ),
                 *_gauge(ret, "Retorno (bien < 45)", RETURN_SEGMENTS),
+                *_gauge(
+                    house["pump_speed"],
+                    "Bomba (%)",
+                    [
+                        {"from": 0, "color": "#4caf50"},
+                        {"from": 70, "color": "#ff9800"},
+                        {"from": 90, "color": "#f44336"},
+                    ],
+                    0,
+                    100,
+                ),
+                *_gauge(
+                    house["burner_power"],
+                    "Potencia del quemador (%)",
+                    [
+                        {"from": 0, "color": "#2196f3"},
+                        {"from": 30, "color": "#4caf50"},
+                        {"from": 80, "color": "#ff9800"},
+                    ],
+                    0,
+                    100,
+                    "Quemador apagado o sin dato",
+                ),
                 _full(
                     {
                         "type": "entities",
@@ -905,6 +931,7 @@ def build_panel(
                     {"entity": house["poll_temps"], "name": "Ida, retorno y caudal (s)"},
                     {"entity": house["poll_pressure"], "name": "Presión del agua (s)"},
                     {"entity": house["poll_knob"], "name": "Potenciómetro (s)"},
+                    {"entity": house["poll_pump"], "name": "Bomba y potencia (s)"},
                 ],
             }
         ),

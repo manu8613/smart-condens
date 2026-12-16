@@ -166,6 +166,18 @@ HOUSE: tuple[Description, ...] = (
         },
     ),
     Description(
+        key="pump_speed",
+        value=lambda m: poller.pump_speed(m),
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=MEASUREMENT,
+    ),
+    Description(
+        key="burner_power",
+        value=lambda m: poller.burner_power(m),
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=MEASUREMENT,
+    ),
+    Description(
         key="poll_status",
         value=lambda m: m.poller.status()[:255],
         extra=lambda m: {"table": m.poller.table()},

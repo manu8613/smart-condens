@@ -45,7 +45,9 @@ def test_off_by_default_and_storage_keeps_limits():
     assert not p.enabled
     p.load({"enabled": True, "intervals": {"fast": 1, "temps": "45", "pressure": 99999}})
     assert p.enabled
-    assert p.intervals == {"fast": 10, "temps": 45, "pressure": 3600, "knob": 600}
+    assert p.intervals == {
+        "fast": 10, "temps": 45, "pressure": 3600, "pump": 30, "knob": 600
+    }
     assert p.as_dict()["intervals"]["temps"] == 45
     p.load({})  # an old installation without this section
     assert not p.enabled and p.intervals["fast"] == 30
@@ -60,6 +62,8 @@ async def test_skips_what_the_controller_just_refreshed():
         "Statenumber": {"seen": now - 5},
         "WaterPressure": {"seen": now - 500},  # 120 s interval: overdue
         "FlowSetPotmeter": {"seen": now - 5},
+        "WPPWMPower": {"seen": now - 5},
+        "ModulationDesired": {"seen": now - 5},
     }
     p = _poller(summary)
     assert await _run(p, now, {}) == ["WaterPressure"]
@@ -215,3 +219,24 @@ async def test_display_setting_is_passed_to_the_boiler():
     p.manager.boiler.set_knob = seen.append
     p.record("FlowSetPotmeter", True, 10_000.0)
     assert seen == ["55.0"]
+
+
+def test_pump_speed_and_burner_power():
+    p = _poller(last={"WPPWMPower": {"value": "70"}, "ModulationDesired": {"value": "-1.0"}})
+    assert pl.pump_speed(p.manager) == 70
+    assert pl.burner_power(p.manager) == 0  # burner off reads below zero
+    p.manager.sniffer._last["ModulationDesired"] = {"value": "43.5"}
+    assert pl.burner_power(p.manager) == 43.5
+    p.manager.sniffer._last = {}
+    assert pl.pump_speed(p.manager) is None and pl.burner_power(p.manager) is None
+
+
+async def test_gauges_follow_the_bus(hass, ebusd):
+    entry = make_entry()
+    manager = await _setup(hass, entry)
+    manager.sniffer._last["WPPWMPower"] = {"value": "70"}
+    manager.sniffer._last["ModulationDesired"] = {"value": "38.0"}
+    await manager.poller._tick()
+    await hass.async_block_till_done()
+    assert hass.states.get(_entity(hass, entry, "sensor", "pump_speed")).state == "70.0"
+    assert hass.states.get(_entity(hass, entry, "sensor", "burner_power")).state == "38.0"

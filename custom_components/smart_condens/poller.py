@@ -51,6 +51,7 @@ GROUPS = (
     Group("fast", "Llama y estado", ("Flame", "Statenumber"), 30, 10, 600),
     Group("temps", "Ida, retorno y caudal", ("Status01", "HwcWaterflow"), 30, 10, 600),
     Group("pressure", "Presión del agua", ("WaterPressure",), 120, 30, 3600),
+    Group("pump", "Bomba y potencia", ("WPPWMPower", "ModulationDesired"), 30, 10, 600),
     Group("knob", "Potenciómetro (sin comprobar)", ("FlowSetPotmeter",), 600, 60, 3600),
 )
 GROUP_OF = {m: g for g in GROUPS for m in g.messages}
@@ -78,6 +79,7 @@ class Poller:
         self.busy = False
         self._last_question = 0.0
         self._unsub: Any = None
+        self._shown: tuple[float | None, ...] = ()
 
     # -- storage -------------------------------------------------------------
     def load(self, data: dict[str, Any]) -> None:
@@ -155,6 +157,10 @@ class Poller:
 
     async def _tick(self, _now: Any = None) -> None:
         self.manager.boiler.check_limit()
+        shown = (reading(self.manager, "WPPWMPower"), reading(self.manager, "ModulationDesired"))
+        if shown != self._shown:  # the controller refreshed them: move the gauges
+            self._shown = shown
+            self.manager.async_notify()
         await self.async_step(time.time())
 
     async def async_step(self, now: float) -> str | None:
@@ -309,3 +315,25 @@ def _ago(seconds: float) -> str:
         return f"{seconds / 60:.0f} min"
     return f"{seconds / 3600:.1f} h"
 
+
+
+def reading(manager: Manager, name: str) -> float | None:
+    """Last number ebusd published for a message, whoever asked for it."""
+    item = manager.sniffer._last.get(name) or {}
+    for value in item.values():
+        try:
+            return float(str(value).replace(",", "."))
+        except ValueError:
+            continue
+    return None
+
+
+def pump_speed(manager: Manager) -> float | None:
+    """d.15: real speed of the heating pump, %."""
+    return reading(manager, "WPPWMPower")
+
+
+def burner_power(manager: Manager) -> float | None:
+    """Modulation the boiler asks of its burner, % (0 with the burner off)."""
+    value = reading(manager, "ModulationDesired")
+    return None if value is None else max(value, 0.0)
