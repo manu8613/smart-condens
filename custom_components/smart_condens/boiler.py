@@ -20,11 +20,12 @@ from homeassistant.helpers.event import async_call_later
 
 _LOGGER = logging.getLogger(__name__)
 
-# Heating setting chosen on the boiler's own display (read only). d.71
-# (FlowsetHcMax) is only the top of that setting's range: the boiler uses the
-# lower of the two, and of what the controller asks for.
+# Potentiometer register (read only). Shown as it comes: on at least one boiler it
+# did not match the setting on its display, so it never decides anything.
 KNOB = "FlowSetPotmeter"
 KNOB_RANGE = (20.0, 90.0)
+
+LIMIT_GAP = 1.0  # °C the controller must ask above what is applied
 
 PENDING_SECONDS = 120
 MIN_SECONDS_BETWEEN_WRITES = 60
@@ -158,7 +159,10 @@ class Boiler:
         self.source: dict[str, str | None] = dict.fromkeys(PARAMS)
         self.raw: dict[str, str | None] = dict.fromkeys(PARAMS)
         self.knob: float | None = None
-        # Called with the real flow limit whenever it may have changed.
+        # (requested by the controller, applied by the boiler), from the bus
+        self.measure: Callable[[], tuple[float | None, float | None]] | None = None
+        self.measured: float | None = None
+        # Called with the measured flow limit whenever it may have changed.
         self.on_limit: Callable[[float], None] | None = None
         self.status = "Sin leer"
         self.log: list[str] = []
@@ -221,35 +225,56 @@ class Boiler:
         return None
 
     def set_knob(self, value: str | float | None) -> None:
-        """Display setting seen on the bus (our read or anyone else's)."""
+        """Potentiometer register as ebusd decodes it: shown, never used."""
         try:
             number = float(str(value).replace(",", "."))
         except (TypeError, ValueError):
             return
         if KNOB_RANGE[0] <= number <= KNOB_RANGE[1]:
             self.knob = number
-            self._limit_changed()
+
+    def check_limit(self) -> None:
+        """Measure the real limit: what the boiler applies while asked for more."""
+        if self.measure is None:
+            return
+        requested, applied = self.measure()
+        if requested is None or applied is None or applied < KNOB_RANGE[0]:
+            return
+        if requested - applied >= LIMIT_GAP:
+            if self.measured is None or abs(self.measured - applied) >= 0.5:
+                self.measured = applied
+                if self.on_limit is not None:
+                    self.on_limit(applied)
+        elif self.measured is not None and applied > self.measured + 0.5:
+            self.measured = None  # the boiler went above it: no longer a limit
 
     @property
     def limit(self) -> float | None:
-        """The real top of the flow temperature: the lower of d.71 and the display."""
-        found = [v for v in (_number(self.values.get("flow_max")), self.knob) if v is not None]
-        return min(found) if found else None
+        """Real top of the flow temperature: measured if seen, else d.71."""
+        flow_max = _number(self.values.get("flow_max"))
+        if self.measured is not None:
+            return self.measured if flow_max is None else min(self.measured, flow_max)
+        return flow_max
+
+    @property
+    def hidden_limit(self) -> float | None:
+        """A limit below d.71 set somewhere else in the boiler, if measured."""
+        flow_max = _number(self.values.get("flow_max"))
+        if self.measured is None or flow_max is None:
+            return None
+        return self.measured if self.measured < flow_max - 0.5 else None
 
     @property
     def limit_note(self) -> str:
-        flow_max = _number(self.values.get("flow_max"))
-        if self.knob is None or flow_max is None or self.knob >= flow_max - 0.5:
+        hidden = self.hidden_limit
+        if hidden is None:
             return ""
+        flow_max = _number(self.values.get("flow_max"))
         return (
-            f"La pantalla de la caldera ({self.knob:g} °C) limita por debajo de d.71 "
-            f"({flow_max:g} °C): subir d.71 no cambia nada. Para que mande d.71, "
-            "ponlo al valor que quieras y sube la pantalla al máximo"
+            f"La caldera aplica {hidden:g} °C aunque el regulador pide más y d.71 es "
+            f"{flow_max:g} °C: hay otro límite en la propia caldera (su ajuste de "
+            "calefacción). Subir d.71 no cambia nada"
         )
-
-    def _limit_changed(self) -> None:
-        if self.on_limit is not None and (limit := self.limit) is not None:
-            self.on_limit(limit)
 
     def read_only(self, key: str) -> bool:
         """The boiler answered under a name whose scale is not checked yet."""
@@ -288,8 +313,7 @@ class Boiler:
             knob = await self._async_request(PARAMS["flow_max"], "get", "", KNOB)
             if knob is not None:
                 self.set_knob(knob)
-            else:
-                self._limit_changed()
+            self.check_limit()
             if self.limit_note:
                 self.status += " · " + self.limit_note
         self._notify()
@@ -385,7 +409,6 @@ class Boiler:
                 await asyncio.sleep(SETTLE_SECONDS)
                 result = await self._async_read(param)
             self.values[param.key] = result
-            self._limit_changed()
             if result == pending.new:
                 text = f"Aplicado y comprobado: {param.label} {pending.old} → {result}"
                 if self.on_applied is not None:

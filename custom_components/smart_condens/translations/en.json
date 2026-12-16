@@ -257,7 +257,7 @@
         }
       },
       "boiler_knob": {
-        "name": "Boiler display setting"
+        "name": "Flow potentiometer (ebusd, unchecked)"
       },
       "boiler_limit": {
         "name": "Real flow limit"
@@ -286,7 +286,7 @@
         "name": "Polling: water pressure"
       },
       "poll_knob": {
-        "name": "Polling: display setting"
+        "name": "Polling: potentiometer"
       }
     },
     "select": {

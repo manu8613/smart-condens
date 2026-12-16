@@ -1,19 +1,15 @@
-# Tope de ida: d.71 y la pantalla de la caldera
+# Tope de ida: d.71 y el ajuste de la caldera
 
-En calderas Vaillant con regulador por eBUS (comprobado en `bai.0010011701`, HW 5502), la temperatura de ida es la **más baja** de tres:
+La caldera calienta a la **más baja** de estas temperaturas: lo que pide el regulador (`SetMode`), d.71 (`FlowsetHcMax`, tope del rango de su ajuste de calefacción) y el propio ajuste de calefacción de la caldera.
 
-| Quién | Qué es | ebusd | Se cambia desde |
-|---|---|---|---|
-| Regulador | Lo que pide según la demanda | `SetMode` | El regulador |
-| d.71 | Tope del rango de la pantalla | `FlowsetHcMax` | Smart Condens, con confirmación |
-| Pantalla | Temperatura de calefacción elegida a mano | `FlowSetPotmeter` (solo lectura) | Solo en la caldera |
+Smart Condens **mide** el tope real: lo que la caldera aplica (`FlowTempDesired`) mientras el regulador pide más. Si ese tope medido está por debajo de d.71, avisa en «Ahora en la caldera»: hay otro límite en la caldera y cambiar d.71 hacia arriba no hace nada. La curva por temperatura exterior no propone por encima de él.
 
-Si la pantalla está por debajo de d.71, manda la pantalla y cambiar d.71 hacia arriba no hace nada. Smart Condens lo avisa en «Ahora en la caldera» y la curva por temperatura exterior no propone subir por encima.
+El registro `FlowSetPotmeter` se muestra «sin comprobar»: en una caldera real (`bai.0010011701`, HW 5502) daba 49,25 °C mientras aplicaba 55 °C, así que no se usa para decidir nada.
 
 ## Dejar que mande d.71
+Solo si el tope medido está por debajo de d.71:
 1. Copia de seguridad de Home Assistant.
-2. En «Ajustar caldera», preparar el **tope de ida (d.71)** al valor que quieres de tope y confirmar. Smart Condens relee la caldera para comprobarlo.
-3. Después, en la **pantalla de la caldera**, subir la temperatura de calefacción al máximo. En este orden la ida no pasa nunca del tope.
-4. «Leer de la caldera»: «Tope real de ida» debe ser el valor de d.71 y el aviso debe desaparecer.
-
-Volver atrás: bajar la pantalla al valor anterior y, si se quiere, devolver d.71 a su valor.
+2. Comprobar en el menú de diagnóstico de la caldera los valores de D.071 y del ajuste de calefacción.
+3. Bajar d.71 al tope que quieres desde «Ajustar caldera» (preparar y confirmar; se relee).
+4. Subir el ajuste de calefacción de la caldera al máximo.
+5. Con el regulador pidiendo calor, «Tope real de ida» debe ser d.71 y el aviso debe desaparecer.

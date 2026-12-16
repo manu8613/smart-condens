@@ -1,5 +1,13 @@
 # Cambios
 
+## [0.9.4] - 2026-12-16
+
+- Corrige 0.9.3: `FlowSetPotmeter` no siempre es el ajuste de la pantalla (en una caldera real daba 49,25 °C mientras la caldera aplicaba 55 °C). 0.9.3 copiaba ese valor a «Ida fijada en la caldera» y frenaba la curva por encima de él.
+- «Tope real de ida» se **mide**: lo que aplica la caldera (`FlowTempDesired`) mientras el regulador pide al menos 1 °C más (`SetMode`). Si no se ha visto, es d.71. Si la caldera llega a aplicar más, se olvida.
+- «Ida fijada en la caldera» se rellena con el tope medido; si no hay medida, no se toca la anotación.
+- Aviso y curva usan el tope medido cuando está por debajo de d.71 (otro ajuste de la caldera limita).
+- El potenciómetro se sigue leyendo y se muestra como «sin comprobar»; no decide nada.
+
 ## [0.9.3] - 2026-12-16
 
 - Tope real de ida: se lee el ajuste de calefacción de la pantalla de la caldera (`FlowSetPotmeter`, solo lectura) con «Leer de la caldera» y con el sondeo a medida (grupo nuevo «Ajuste de la pantalla», cada 10 min). La caldera usa el menor entre d.71 (`FlowsetHcMax`, que es el tope del rango de la pantalla) y la pantalla.

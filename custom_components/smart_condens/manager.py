@@ -115,6 +115,7 @@ class Manager:
             self.async_notify,
         )
         self.boiler.on_limit = self._boiler_limit
+        self.boiler.measure = self._flow_orders
         self.offsets = Offsets(self)
         self.curve = Curve(self)
         self.bridge = BridgeWatch(self)
@@ -358,8 +359,21 @@ class Manager:
         values = self.recent_returns
         return round(sum(values) / len(values), 1) if values else None
 
+    def _flow_orders(self) -> tuple[float | None, float | None]:
+        """(flow asked by the controller, flow the boiler applies), from the bus."""
+
+        def first(name: str, field: str | None = None) -> float | None:
+            values = self.sniffer._last.get(name) or {}
+            raw = values.get(field) if field else next(iter(values.values()), None)
+            try:
+                return float(raw) if raw is not None else None
+            except ValueError:
+                return None
+
+        return first("SetMode", "flowtempdesired"), first("FlowTempDesired")
+
     def _boiler_limit(self, value: float) -> None:
-        """The boiler told us its real flow limit: keep the note in step."""
+        """The boiler showed its real flow limit: keep the note in step."""
         if abs(value - self.flow_set) >= 0.5:
             self.flow_set = value
             self.async_schedule_save()

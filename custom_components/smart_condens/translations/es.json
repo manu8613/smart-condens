@@ -257,7 +257,7 @@
         }
       },
       "boiler_knob": {
-        "name": "Ajuste de la pantalla de la caldera"
+        "name": "Potenciómetro de ida (ebusd, sin comprobar)"
       },
       "boiler_limit": {
         "name": "Tope real de ida"
@@ -286,7 +286,7 @@
         "name": "Sondeo: presión del agua"
       },
       "poll_knob": {
-        "name": "Sondeo: ajuste de la pantalla"
+        "name": "Sondeo: potenciómetro"
       }
     },
     "select": {

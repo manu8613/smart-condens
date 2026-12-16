@@ -1,6 +1,6 @@
 # Estado
 
-**Versión:** 0.9.3, en `main` (sondeo a medida; `--pollinterval=3600`; bomba también como `PumpspeedDesired`; tope real de ida con la pantalla). Release publicada con la versión de `manifest.json`.
+**Versión:** 0.9.3, en `main` (sondeo a medida; `--pollinterval=3600`; bomba también como `PumpspeedDesired`; tope real de ida medido). Release publicada con la versión de `manifest.json`.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
@@ -17,7 +17,7 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Marcadores sin dato (0.4.1) comprobados en ese Home Assistant.
 
 ## Sin comprobar
-- Que `FlowSetPotmeter` conteste por ebusd en una caldera real, y que con la pantalla al máximo la ida siga a d.71 (definición: d.71 es la posición máxima del potenciómetro).
+- Qué limita a 55 °C la caldera real con d.71 = 75 (lectura de ebusd sin confirmar en la propia caldera). `FlowSetPotmeter` da 49,25: no coincide, se muestra sin usar. `PumpspeedDesired` da 5: por la lista de otros modelos sería 100 %, pero la bomba va al 70 % en calefacción; sin confirmar.
 - Escala de `PumpspeedDesired` (d.14 en `bai.0010011701` y otros): si devuelve el porcentaje (53-100) o el código (0-5). Hasta saberlo, la bomba es de solo lectura en esas calderas.
 - Sondeo a medida con una caldera real: cuántas preguntas se contestan por Wi-Fi, si `Statenumber` y `Flame` llegan en el formato esperado y si con `--pollinterval=3600` el bus queda limpio. Los códigos S.xx de «Qué hace la caldera» son orientativos.
 - Contadores semanales (0.8.5): probados con respuestas simuladas. En la instalación real, el regulador ya lee él solo `HcStarts`, `HcHours`, `HwcStarts` y `HwcHours`; el resto, sin comprobar.

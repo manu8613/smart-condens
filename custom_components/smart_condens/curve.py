@@ -149,11 +149,11 @@ class Curve:
         self.status = decision.reason
         if decision.value is None:
             return
-        knob = getattr(boiler, "knob", None)
-        if knob is not None and decision.value > knob:
+        hidden = getattr(boiler, "hidden_limit", None)
+        if hidden is not None and decision.value > hidden:
             self.status = (
-                f"{decision.reason}. No se propone: la pantalla de la caldera "
-                f"limita a {knob:g} °C; súbela al máximo para que mande d.71"
+                f"{decision.reason}. No se propone: la caldera no pasa de "
+                f"{hidden:g} °C por un ajuste suyo, aunque d.71 sea mayor"
             )
             return
         last = self.proposal
