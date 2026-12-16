@@ -164,15 +164,15 @@ async def test_writing_disabled(hass, ebusd, hass_admin_user):
     assert ebusd.sent == []
 
 
-async def test_pump_under_its_other_name_is_read_only(hass, ebusd, hass_admin_user):
-    """bai.0010011701 (HW 5502) names d.14 PumpspeedDesired: read it, never write."""
-    ebusd.registers = {"FlowsetHcMax": "75", "PumpspeedDesired": "70"}
+async def test_pump_under_its_other_name_uses_codes(hass, ebusd, hass_admin_user):
+    """bai.0010011701 (HW 5502) names d.14 PumpspeedDesired and stores 0-5."""
+    ebusd.registers = {"FlowsetHcMax": "75", "PumpspeedDesired": "5"}
     entry = make_entry()
     manager = await _setup(hass, entry)
     await _press(hass, entry, "read_boiler", hass_admin_user)
-    assert manager.boiler.values == {"flow_max": "75", "pump": "70"}
+    assert manager.boiler.values == {"flow_max": "75", "pump": "100"}
     assert manager.boiler.source["pump"] == "PumpspeedDesired"
-    assert "solo lectura" in manager.boiler.status
+    assert not manager.boiler.read_only("pump")
     # the next read goes straight to the name that answered
     ebusd.sent.clear()
     await _press(hass, entry, "read_boiler", hass_admin_user)
@@ -185,18 +185,22 @@ async def test_pump_under_its_other_name_is_read_only(hass, ebusd, hass_admin_us
         {"entity_id": _entity(hass, entry, "select", "new_pump"), "option": "60"},
         blocking=True,
     )
-    with pytest.raises(HomeAssistantError, match="solo lectura"):
-        await _press(hass, entry, "prepare_pump", hass_admin_user)
-    assert ebusd.writes() == []
+    await _press(hass, entry, "prepare_pump", hass_admin_user)
+    assert "PumpspeedDesired" in manager.boiler.warning
+    await _press(hass, entry, "confirm_change", hass_admin_user)
+    assert ebusd.writes() == [("ebusd/bai/PumpspeedDesired/set", "2")]
+    assert ebusd.registers["PumpspeedDesired"] == "2"
+    assert manager.boiler.values["pump"] == "60"
+    assert "Aplicado y comprobado" in manager.boiler.status
 
 
 async def test_unrecognised_answer_is_shown(hass, ebusd, hass_admin_user):
-    ebusd.registers = {"FlowsetHcMax": "75", "PumpspeedDesired": "3"}
+    ebusd.registers = {"FlowsetHcMax": "75", "PumpspeedDesired": "9"}
     entry = make_entry()
     manager = await _setup(hass, entry)
     await _press(hass, entry, "read_boiler", hass_admin_user)
     assert manager.boiler.values["pump"] is None
-    assert "PumpspeedDesired = 3" in manager.boiler.status
+    assert "PumpspeedDesired = 9" in manager.boiler.status
 
 
 async def test_measured_limit_below_d71(hass, ebusd, hass_admin_user):

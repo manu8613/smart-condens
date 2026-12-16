@@ -1,5 +1,10 @@
 # Cambios
 
+## [0.9.5] - 2026-12-16
+
+- Bomba (d.14) con `PumpspeedDesired`: deja de ser solo lectura. El valor es el código del ajuste, comprobado en el manual de instalación de Vaillant ecoTEC plus VM/VMW ES (0020144295): 0 = automático, 1 = 53 %, 2 = 60 %, 3 = 70 %, 4 = 85 %, 5 = 100 %. Se muestra y se elige en porcentaje; se envía el código y se comprueba releyendo.
+- `Param.read_only_names` pasa a `Param.aliases` (nombre y códigos). Un alias sin códigos sigue siendo de solo lectura.
+
 ## [0.9.4] - 2026-12-16
 
 - Corrige 0.9.3: `FlowSetPotmeter` no siempre es el ajuste de la pantalla (en una caldera real daba 49,25 °C mientras la caldera aplicaba 55 °C). 0.9.3 copiaba ese valor a «Ida fijada en la caldera» y frenaba la curva por encima de él.
