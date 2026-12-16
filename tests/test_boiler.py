@@ -162,3 +162,38 @@ async def test_writing_disabled(hass, ebusd, hass_admin_user):
     with pytest.raises(HomeAssistantError, match="desactivada"):
         await _press(hass, entry, "prepare_flow_max", hass_admin_user)
     assert ebusd.sent == []
+
+
+async def test_pump_under_its_other_name_is_read_only(hass, ebusd, hass_admin_user):
+    """bai.0010011701 (HW 5502) names d.14 PumpspeedDesired: read it, never write."""
+    ebusd.registers = {"FlowsetHcMax": "75", "PumpspeedDesired": "70"}
+    entry = make_entry()
+    manager = await _setup(hass, entry)
+    await _press(hass, entry, "read_boiler", hass_admin_user)
+    assert manager.boiler.values == {"flow_max": "75", "pump": "70"}
+    assert manager.boiler.source["pump"] == "PumpspeedDesired"
+    assert "solo lectura" in manager.boiler.status
+    # the next read goes straight to the name that answered
+    ebusd.sent.clear()
+    await _press(hass, entry, "read_boiler", hass_admin_user)
+    assert [t for t, _ in ebusd.sent if "Pump" in t] == [
+        "ebusd/bai/PumpspeedDesired/get"
+    ]
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": _entity(hass, entry, "select", "new_pump"), "option": "60"},
+        blocking=True,
+    )
+    with pytest.raises(HomeAssistantError, match="solo lectura"):
+        await _press(hass, entry, "prepare_pump", hass_admin_user)
+    assert ebusd.writes() == []
+
+
+async def test_unrecognised_answer_is_shown(hass, ebusd, hass_admin_user):
+    ebusd.registers = {"FlowsetHcMax": "75", "PumpspeedDesired": "3"}
+    entry = make_entry()
+    manager = await _setup(hass, entry)
+    await _press(hass, entry, "read_boiler", hass_admin_user)
+    assert manager.boiler.values["pump"] is None
+    assert "PumpspeedDesired = 3" in manager.boiler.status
