@@ -1,6 +1,7 @@
 """Polling on demand: ask ebusd only for what the controller does not ask for.
 
-With ebusd's own polling switched off (``--pollinterval=0``) the controller (the
+With ebusd's own polling at its minimum (``--pollinterval=3600``; ebusd refuses 0
+together with ``--scanconfig``) the controller (the
 Tado) still reads a good part of the boiler on its own, and ebusd publishes those
 answers just by listening. This module fills the gaps: every few seconds it picks
 ONE message that has not been seen for longer than its interval and asks ebusd for

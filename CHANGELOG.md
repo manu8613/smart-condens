@@ -1,5 +1,10 @@
 # Cambios
 
+## [0.9.1] - 2026-12-16
+
+- Corrección de la guía: ebusd no arranca con `--scanconfig` y `--pollinterval=0` (`invalid arguments`, comprobado en ebusd 26.1). `docs/ebusd.md` y el texto de la sección «Sondeo a medida» indican ahora `--pollinterval=3600` (el máximo: como mucho un mensaje por hora, y ebusd se salta lo que ya se haya actualizado en ese intervalo). Si ya pusiste 0 y el add-on no arranca, cámbialo a 3600.
+- `docs/ebusd.md`: nota sobre `--readonly` (solo con `--scanconfig=none`; sin envíos, el sondeo a medida no recibe respuesta).
+
 ## [0.9.0] - 2026-12-16
 
 - Sondeo a medida (`poller.py`), apagado por defecto: con el sondeo propio de ebusd apagado (`--pollinterval=0`), pide a ebusd con un `get` (solo lectura) lo que el regulador no pide: llama y estado (`Flame`, `Statenumber`, cada 30 s), ida, retorno y caudal (`Status01`, `HwcWaterflow`, cada 30 s) y presión del agua (`WaterPressure`, cada 120 s). Ritmos ajustables. No pregunta lo que el regulador acaba de refrescar; una pregunta cada vez y al menos 5 s entre dos; tras 3 preguntas sin respuesta se frena 5 min (el doble cada vez, hasta 30 min); deja de pedir un mensaje que no contesta 5 veces seguidas; espera si se están leyendo los contadores. Interruptor, tres números y un sensor con su tabla en la pestaña «Esnifador», sección nueva «Sondeo a medida».
