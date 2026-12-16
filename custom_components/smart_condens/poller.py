@@ -51,6 +51,7 @@ GROUPS = (
     Group("fast", "Llama y estado", ("Flame", "Statenumber"), 30, 10, 600),
     Group("temps", "Ida, retorno y caudal", ("Status01", "HwcWaterflow"), 30, 10, 600),
     Group("pressure", "Presión del agua", ("WaterPressure",), 120, 30, 3600),
+    Group("knob", "Ajuste de la pantalla", ("FlowSetPotmeter",), 600, 60, 3600),
 )
 GROUP_OF = {m: g for g in GROUPS for m in g.messages}
 
@@ -174,6 +175,11 @@ class Poller:
 
     def record(self, name: str, answered: bool, now: float) -> None:
         self.history.append((now, name, answered))
+        if answered and name == "FlowSetPotmeter":
+            item = self.manager.sniffer._last.get(name) or {}
+            for value in item.values():
+                self.manager.boiler.set_knob(value)
+                break
         if answered:
             self.fails_in_row = 0
             self.misses[name] = 0

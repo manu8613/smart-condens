@@ -20,6 +20,12 @@ from homeassistant.helpers.event import async_call_later
 
 _LOGGER = logging.getLogger(__name__)
 
+# Heating setting chosen on the boiler's own display (read only). d.71
+# (FlowsetHcMax) is only the top of that setting's range: the boiler uses the
+# lower of the two, and of what the controller asks for.
+KNOB = "FlowSetPotmeter"
+KNOB_RANGE = (20.0, 90.0)
+
 PENDING_SECONDS = 120
 MIN_SECONDS_BETWEEN_WRITES = 60
 READ_TIMEOUT = 10
@@ -151,6 +157,9 @@ class Boiler:
         # Name that answered for each setting, and its raw value
         self.source: dict[str, str | None] = dict.fromkeys(PARAMS)
         self.raw: dict[str, str | None] = dict.fromkeys(PARAMS)
+        self.knob: float | None = None
+        # Called with the real flow limit whenever it may have changed.
+        self.on_limit: Callable[[float], None] | None = None
         self.status = "Sin leer"
         self.log: list[str] = []
         self._lock = asyncio.Lock()
@@ -211,6 +220,37 @@ class Boiler:
                 return value
         return None
 
+    def set_knob(self, value: str | float | None) -> None:
+        """Display setting seen on the bus (our read or anyone else's)."""
+        try:
+            number = float(str(value).replace(",", "."))
+        except (TypeError, ValueError):
+            return
+        if KNOB_RANGE[0] <= number <= KNOB_RANGE[1]:
+            self.knob = number
+            self._limit_changed()
+
+    @property
+    def limit(self) -> float | None:
+        """The real top of the flow temperature: the lower of d.71 and the display."""
+        found = [v for v in (_number(self.values.get("flow_max")), self.knob) if v is not None]
+        return min(found) if found else None
+
+    @property
+    def limit_note(self) -> str:
+        flow_max = _number(self.values.get("flow_max"))
+        if self.knob is None or flow_max is None or self.knob >= flow_max - 0.5:
+            return ""
+        return (
+            f"La pantalla de la caldera ({self.knob:g} °C) limita por debajo de d.71 "
+            f"({flow_max:g} °C): subir d.71 no cambia nada. Para que mande d.71, "
+            "ponlo al valor que quieras y sube la pantalla al máximo"
+        )
+
+    def _limit_changed(self) -> None:
+        if self.on_limit is not None and (limit := self.limit) is not None:
+            self.on_limit(limit)
+
     def read_only(self, key: str) -> bool:
         """The boiler answered under a name whose scale is not checked yet."""
         source = self.source.get(key)
@@ -245,6 +285,13 @@ class Boiler:
             ]
             if fixed:
                 self.status += " · " + ", ".join(fixed)
+            knob = await self._async_request(PARAMS["flow_max"], "get", "", KNOB)
+            if knob is not None:
+                self.set_knob(knob)
+            else:
+                self._limit_changed()
+            if self.limit_note:
+                self.status += " · " + self.limit_note
         self._notify()
 
     async def async_prepare(self, key: str) -> None:
@@ -338,6 +385,7 @@ class Boiler:
                 await asyncio.sleep(SETTLE_SECONDS)
                 result = await self._async_read(param)
             self.values[param.key] = result
+            self._limit_changed()
             if result == pending.new:
                 text = f"Aplicado y comprobado: {param.label} {pending.old} → {result}"
                 if self.on_applied is not None:
@@ -386,3 +434,10 @@ class Boiler:
     @callback
     def async_shutdown(self) -> None:
         self._clear_pending()
+
+
+def _number(value: str | None) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except ValueError:
+        return None

@@ -45,7 +45,7 @@ def test_off_by_default_and_storage_keeps_limits():
     assert not p.enabled
     p.load({"enabled": True, "intervals": {"fast": 1, "temps": "45", "pressure": 99999}})
     assert p.enabled
-    assert p.intervals == {"fast": 10, "temps": 45, "pressure": 3600}
+    assert p.intervals == {"fast": 10, "temps": 45, "pressure": 3600, "knob": 600}
     assert p.as_dict()["intervals"]["temps"] == 45
     p.load({})  # an old installation without this section
     assert not p.enabled and p.intervals["fast"] == 30
@@ -59,6 +59,7 @@ async def test_skips_what_the_controller_just_refreshed():
         "Flame": {"seen": now - 5},
         "Statenumber": {"seen": now - 5},
         "WaterPressure": {"seen": now - 500},  # 120 s interval: overdue
+        "FlowSetPotmeter": {"seen": now - 5},
     }
     p = _poller(summary)
     assert await _run(p, now, {}) == ["WaterPressure"]
@@ -206,3 +207,11 @@ async def test_switch_numbers_and_a_real_read(hass, ebusd):
     await hass.async_block_till_done()
     assert entry.runtime_data.poller.enabled
     assert entry.runtime_data.poller.intervals["pressure"] == 60
+
+
+async def test_display_setting_is_passed_to_the_boiler():
+    p = _poller(last={"FlowSetPotmeter": {"value": "55.0"}})
+    seen = []
+    p.manager.boiler.set_knob = seen.append
+    p.record("FlowSetPotmeter", True, 10_000.0)
+    assert seen == ["55.0"]

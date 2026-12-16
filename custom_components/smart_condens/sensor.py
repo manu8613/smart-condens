@@ -117,6 +117,17 @@ HOUSE: tuple[Description, ...] = (
     Description(key="boiler_flow_max", value=lambda m: m.boiler.values["flow_max"]),
     Description(key="boiler_pump", value=lambda m: m.boiler.values["pump"]),
     Description(
+        key="boiler_knob",
+        value=lambda m: m.boiler.knob,
+        native_unit_of_measurement=CELSIUS,
+    ),
+    Description(
+        key="boiler_limit",
+        value=lambda m: m.boiler.limit,
+        native_unit_of_measurement=CELSIUS,
+        extra=lambda m: {"note": m.boiler.limit_note},
+    ),
+    Description(
         key="boiler_pending",
         value=lambda m: "pending" if m.boiler.pending else "none",
         extra=lambda m: {"warning": m.boiler.warning},

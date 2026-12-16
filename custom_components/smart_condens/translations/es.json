@@ -255,11 +255,17 @@
           "blocked": "Bloqueada por el regulador",
           "unknown": "Sin dato"
         }
+      },
+      "boiler_knob": {
+        "name": "Ajuste de la pantalla de la caldera"
+      },
+      "boiler_limit": {
+        "name": "Tope real de ida"
       }
     },
     "number": {
       "flow_set": {
-        "name": "Ida fijada en la caldera (anotación)"
+        "name": "Ida fijada en la caldera"
       },
       "new_flow_max": {
         "name": "Nuevo tope de ida"
@@ -278,6 +284,9 @@
       },
       "poll_pressure": {
         "name": "Sondeo: presión del agua"
+      },
+      "poll_knob": {
+        "name": "Sondeo: ajuste de la pantalla"
       }
     },
     "select": {

@@ -114,6 +114,7 @@ class Manager:
             bool(self.cfg.get(c.CONF_ALLOW_WRITE)),
             self.async_notify,
         )
+        self.boiler.on_limit = self._boiler_limit
         self.offsets = Offsets(self)
         self.curve = Curve(self)
         self.bridge = BridgeWatch(self)
@@ -356,6 +357,13 @@ class Manager:
     def return_average(self) -> float | None:
         values = self.recent_returns
         return round(sum(values) / len(values), 1) if values else None
+
+    def _boiler_limit(self, value: float) -> None:
+        """The boiler told us its real flow limit: keep the note in step."""
+        if abs(value - self.flow_set) >= 0.5:
+            self.flow_set = value
+            self.async_schedule_save()
+        self.async_notify()
 
     @property
     def efficiency_average(self) -> float | None:
