@@ -21,6 +21,8 @@ Solo con sondeo: `WaterPressure`, `Flame`, `Statenumber` (el S.xx de la pantalla
    --pollinterval=3600
    ```
 
+   Para que Smart Condens pueda **escribir** d.71 o d.14 (registros de instalador), añadir también `--accesslevel=install`. Sin esa opción ebusd lee, pero no escribe, y Smart Condens responde «NO aplicado». Con ella, cualquier cliente MQTT que pueda publicar en los temas de ebusd puede cambiar ajustes de instalador: el broker debe pedir usuario y contraseña.
+
    Dejar `--scanconfig` (ebusd identifica la caldera al arrancar). **No usar `--pollinterval=0`:** ebusd (comprobado en 26.1) no arranca con `--scanconfig` y `--pollinterval=0` («scanconfig without polling may lead to invalid files included for certain products!», `invalid arguments`). El máximo que admite es 3600: como mucho un mensaje por hora, y ebusd se salta un mensaje que ya se haya actualizado por otra vía dentro de ese intervalo (el regulador o el sondeo a medida). Las entidades de ebusd siguen existiendo; se actualizan cuando el regulador las lee o cuando Smart Condens las pide.
 
 2. **Encender «Sondeo a medida»** en la pestaña «Esnifador» de Smart Condens. Pide a ebusd, con un `get` (solo lectura), lo que el regulador no pide:
