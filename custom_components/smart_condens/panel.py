@@ -880,7 +880,7 @@ def build_panel(
     poll = house["poll_status"]
     poll_cards: list[dict[str, Any]] = [
         _markdown(
-            "Con el sondeo propio de ebusd apagado (`--pollinterval=0`), pide a ebusd "
+            "Con el sondeo propio de ebusd al mínimo (`--pollinterval=3600`), pide a ebusd "
             "**solo lo que el Tado no pide**, una lectura cada vez. Si un dato lo acaba "
             "de refrescar el Tado, no se pregunta. Si ebusd deja de contestar, se frena "
             "un rato (ver `docs/ebusd.md`).\n\n"

@@ -15,13 +15,13 @@ El propio regulador lee la caldera, y ebusd publica esas respuestas solo con esc
 Solo con sondeo: `WaterPressure`, `Flame`, `Statenumber` (el S.xx de la pantalla), modulación, ventilador, horas de bomba y contadores de energía.
 
 ## Qué hacer
-1. **Apagar el sondeo propio de ebusd.** En las opciones del add-on, en las opciones de línea de comandos, cambiar `--pollinterval=N` por:
+1. **Dejar el sondeo propio de ebusd al mínimo.** En las opciones del add-on, en las opciones de línea de comandos, cambiar `--pollinterval=N` por:
 
    ```
-   --pollinterval=0
+   --pollinterval=3600
    ```
 
-   Dejar `--scanconfig` (ebusd identifica la caldera una vez al arrancar). Nada más: las entidades de ebusd siguen existiendo; se actualizan cuando el regulador las lee o cuando Smart Condens las pide.
+   Dejar `--scanconfig` (ebusd identifica la caldera al arrancar). **No usar `--pollinterval=0`:** ebusd (comprobado en 26.1) no arranca con `--scanconfig` y `--pollinterval=0` («scanconfig without polling may lead to invalid files included for certain products!», `invalid arguments`). El máximo que admite es 3600: como mucho un mensaje por hora, y ebusd se salta un mensaje que ya se haya actualizado por otra vía dentro de ese intervalo (el regulador o el sondeo a medida). Las entidades de ebusd siguen existiendo; se actualizan cuando el regulador las lee o cuando Smart Condens las pide.
 
 2. **Encender «Sondeo a medida»** en la pestaña «Esnifador» de Smart Condens. Pide a ebusd, con un `get` (solo lectura), lo que el regulador no pide:
 
@@ -44,6 +44,9 @@ Solo con sondeo: `WaterPressure`, `Flame`, `Statenumber` (el S.xx de la pantalla
 
 ## Volver atrás
 Apagar «Sondeo a medida» y volver a poner `--pollinterval` como estaba.
+
+## Solo escuchar (sin ningún envío de ebusd)
+`--readonly` no se puede combinar con `--scanconfig` salvo con `--scanconfig=none` (sin mensaje de identificación al arrancar). En ese modo ebusd no envía nada, así que el sondeo a medida y los contadores no reciben respuesta. Sin probar.
 
 ## Sin comprobar
 - Que ebusd conteste un `get` de un mensaje que no está en el filtro de su integración de Home Assistant. Si se usa `filter-name`, incluir los mensajes de la tabla.

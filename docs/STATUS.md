@@ -1,6 +1,6 @@
 # Estado
 
-**Versión:** 0.9.0, en `main` (sondeo a medida). Release publicada con la versión de `manifest.json`.
+**Versión:** 0.9.1, en `main` (sondeo a medida; `--pollinterval=3600`). Release publicada con la versión de `manifest.json`.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
@@ -17,7 +17,7 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Marcadores sin dato (0.4.1) comprobados en ese Home Assistant.
 
 ## Sin comprobar
-- Sondeo a medida con una caldera real: cuántas preguntas se contestan por Wi-Fi, si `Statenumber` y `Flame` llegan en el formato esperado y si con `--pollinterval=0` el bus queda limpio. Los códigos S.xx de «Qué hace la caldera» son orientativos.
+- Sondeo a medida con una caldera real: cuántas preguntas se contestan por Wi-Fi, si `Statenumber` y `Flame` llegan en el formato esperado y si con `--pollinterval=3600` el bus queda limpio. Los códigos S.xx de «Qué hace la caldera» son orientativos.
 - Contadores semanales (0.8.5): probados con respuestas simuladas. En la instalación real, el regulador ya lee él solo `HcStarts`, `HcHours`, `HwcStarts` y `HwcHours`; el resto, sin comprobar.
 - Enchufe del receptor (0.8.4): probado con un enchufe simulado. Sin comprobar en casa: que el enchufe alimente solo al receptor; qué hace la caldera sin regulador en el eBUS (otras Vaillant vuelven a su mando a los 9-16 min; la parada repite `disablehc` cada 20 s); la comprobación por el quemador con la entidad real de «quemador de calefacción».
 - Escritura de `-` para un campo `null` de `SetMode` (0.8.1): el formato real de lectura ya está visto (JSON plano con `value`), pero que ebusd acepte `-` al escribir `hwcflowtempdesired` no se ha comprobado; si no lo acepta, no se envía nada que cambie la caldera y la relectura lo dice.
@@ -36,7 +36,7 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Aciertos de la detección automática en una instalación real.
 
 ## Pendiente
-- En la instalación real: `--pollinterval=0`, encender el sondeo a medida y comparar el registro de ebusd y los cortes del receptor con el diagnóstico del 16/12.
+- En la instalación real: `--pollinterval=3600` (con 0 ebusd no arranca junto a `--scanconfig`), encender el sondeo a medida y comparar el registro de ebusd y los cortes del receptor con el diagnóstico del 16/12.
 - Primera lectura real con «Leer de la caldera» (sin escritura activada).
 - Valorar subir el mínimo de Home Assistant en `hacs.json`.
 - Observar 2-3 días antes de pasar a Automático.
