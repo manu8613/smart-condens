@@ -39,6 +39,7 @@ from .counters import Counters
 from .curve import Curve
 from .curve import sensor_fresh as curve_sensor_fresh
 from .offsets import Offsets
+from .poller import Poller
 from .safestop import SafeStop
 from .sniffer import Sniffer
 
@@ -120,6 +121,7 @@ class Manager:
         self.safestop = SafeStop(self)
         self.sniffer = Sniffer(self)
         self.counters = Counters(self)
+        self.poller = Poller(self)
 
     # --- storage and listeners -------------------------------------------------
     async def async_load(self) -> None:
@@ -138,6 +140,7 @@ class Manager:
         self.safestop.load(data.get("safestop", {}))
         self.sniffer.load(data.get("sniffer", {}))
         self.counters.load(data.get("counters", {}))
+        self.poller.load(data.get("poller", {}))
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -152,6 +155,7 @@ class Manager:
             "safestop": self.safestop.as_dict(),
             "sniffer": self.sniffer.as_dict(),
             "counters": self.counters.as_dict(),
+            "poller": self.poller.as_dict(),
         }
 
     async def async_save(self) -> None:
@@ -197,6 +201,8 @@ class Manager:
         self.entry.async_create_task(
             self.hass, self.sniffer.async_start(), "smart_condens_sniffer"
         )
+        self.poller.async_start()
+        unload(self.poller.async_shutdown)
         unload(
             async_track_state_change_event(
                 self.hass, [e for e in watched if e], self._changed

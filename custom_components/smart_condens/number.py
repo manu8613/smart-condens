@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .boiler import PARAMS
+from .poller import GROUPS, Group
 from .entity import SmartCondensEntity
 from .manager import Manager, SmartCondensConfigEntry
 from .safestop import DELAY_MAX, DELAY_MIN
@@ -25,6 +26,7 @@ async def async_setup_entry(
             NewFlowMaxNumber(manager),
             SafeFlowNumber(manager),
             SafeStopDelayNumber(manager),
+            *(PollIntervalNumber(manager, g) for g in GROUPS),
         ]
     )
 
@@ -116,3 +118,26 @@ class SafeStopDelayNumber(SmartCondensEntity, NumberEntity):
         self.manager.safestop.delay_minutes = int(value)
         self.manager.async_schedule_save()
         await self.manager.safestop.async_check()
+
+
+class PollIntervalNumber(SmartCondensEntity, NumberEntity):
+    """Seconds between two reads of a group of messages (polling on demand)."""
+
+    _attr_native_step = 5
+    _attr_mode = NumberMode.BOX
+    _attr_native_unit_of_measurement = UnitOfTime.SECONDS
+
+    def __init__(self, manager: Manager, group: Group) -> None:
+        super().__init__(manager, f"poll_{group.key}")
+        self.group = group
+        self._attr_native_min_value = group.minimum
+        self._attr_native_max_value = group.maximum
+
+    @property
+    def native_value(self) -> float:
+        return float(self.manager.poller.intervals[self.group.key])
+
+    async def async_set_native_value(self, value: float) -> None:
+        self.manager.poller.set_interval(self.group.key, int(value))
+        self.manager.async_notify()
+        self.manager.async_schedule_save()

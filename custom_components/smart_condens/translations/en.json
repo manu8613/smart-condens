@@ -242,6 +242,19 @@
       },
       "counters_status": {
         "name": "Boiler counters"
+      },
+      "poll_status": {
+        "name": "Polling on demand"
+      },
+      "boiler_activity": {
+        "name": "Boiler activity",
+        "state": {
+          "heating": "Heating",
+          "dhw": "Hot water",
+          "idle": "Idle",
+          "blocked": "Blocked by the controller",
+          "unknown": "No data"
+        }
       }
     },
     "number": {
@@ -256,6 +269,15 @@
       },
       "safestop_delay": {
         "name": "Wait before stopping (minutes)"
+      },
+      "poll_fast": {
+        "name": "Polling: flame and status"
+      },
+      "poll_temps": {
+        "name": "Polling: flow, return and water flow"
+      },
+      "poll_pressure": {
+        "name": "Polling: water pressure"
       }
     },
     "select": {
@@ -337,6 +359,9 @@
       },
       "safestop": {
         "name": "Automatic safety stop"
+      },
+      "poller": {
+        "name": "Polling on demand"
       }
     }
   }
