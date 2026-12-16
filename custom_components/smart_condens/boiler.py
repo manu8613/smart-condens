@@ -45,9 +45,10 @@ class Param:
     maximum: float = 0
     read_range: tuple[float, float] = (0, 0)
     options: tuple[str, ...] = ()
-    # Same register under another name in other ebusd-configuration files. Read
-    # only: its scale has to be checked on a real boiler before writing to it.
-    read_only_names: tuple[str, ...] = ()
+    # Same register under another name in other ebusd-configuration files:
+    # (name, codes). With codes, the raw value is the index of an option (checked
+    # against the boiler's manual); without codes it is read only.
+    aliases: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 PARAMS: dict[str, Param] = {
@@ -72,8 +73,10 @@ PARAMS: dict[str, Param] = {
         label="Potencia de la bomba (d.14)",
         unit="%",
         options=("auto", "53", "60", "70", "85", "100"),
-        # bai.0010011701 (HW 5502) and others: d.14 is PumpspeedDesired (0xa1, percent0)
-        read_only_names=("PumpspeedDesired",),
+        # bai.0010011701 (HW 5502) and others: d.14 is PumpspeedDesired (0xa1), raw
+        # 0-5. Vaillant installation manual ecoTEC plus VM/VMW ES (0020144295):
+        # "0 = automático, 1 = 53, 2 = 60, 3 = 70, 4 = 85, 5 = 100".
+        aliases=(("PumpspeedDesired", ("auto", "53", "60", "70", "85", "100")),),
         touches=(
             "El ajuste de instalador d.14: la velocidad de la bomba de calefacción. "
             "En monotubo, menos caudal deja más fríos los últimos radiadores del "
@@ -213,7 +216,7 @@ class Boiler:
 
         Tries the name that answered last time first, then the others.
         """
-        names = [param.message, *param.read_only_names]
+        names = [param.message, *(name for name, _ in param.aliases)]
         if (known := self.source.get(param.key)) in names:
             names.remove(known)
             names.insert(0, known)
@@ -221,8 +224,13 @@ class Boiler:
             value = await self._async_request(param, "get", "", name)
             if value is not None:
                 self.source[param.key], self.raw[param.key] = name, value
-                return value
+                return decode(param, name, value)
         return None
+
+    def _encode(self, param: Param, value: str) -> str:
+        """What to send under the name that answered."""
+        codes = _codes(param, self.source.get(param.key))
+        return str(codes.index(value)) if codes and value in codes else value
 
     def set_knob(self, value: str | float | None) -> None:
         """Potentiometer register as ebusd decodes it: shown, never used."""
@@ -279,7 +287,8 @@ class Boiler:
     def read_only(self, key: str) -> bool:
         """The boiler answered under a name whose scale is not checked yet."""
         source = self.source.get(key)
-        return source is not None and source != PARAMS[key].message
+        param = PARAMS[key]
+        return source not in (None, param.message) and not _codes(param, source)
 
     async def async_refresh(self) -> None:
         async with self._lock:
@@ -372,7 +381,7 @@ class Boiler:
         return (
             f"Vas a cambiar **{p.param.label}** de **{p.old}{old_unit}** a "
             f"**{p.new}{unit}**.\n\nQué se toca: {p.param.touches}\n\n"
-            f"Mensaje ebusd: `{p.param.message}`. Caduca a los "
+            f"Mensaje ebusd: `{self.source.get(p.param.key) or p.param.message}`. Caduca a los "
             f"{PENDING_SECONDS // 60} minutos."
         )
 
@@ -402,7 +411,9 @@ class Boiler:
             self._last_write = time.monotonic()
             # ebusd echoes what it wrote. That is not proof: consume the echo,
             # let it settle and then ask the boiler again.
-            await self._async_request(param, "set", pending.new)
+            await self._async_request(
+                param, "set", self._encode(param, pending.new), self.source.get(param.key)
+            )
             await asyncio.sleep(SETTLE_SECONDS)
             result = await self._async_read(param)
             if result is None:
@@ -464,3 +475,15 @@ def _number(value: str | None) -> float | None:
         return float(value) if value is not None else None
     except ValueError:
         return None
+
+
+def _codes(param: Param, name: str | None) -> tuple[str, ...]:
+    return next((codes for alias, codes in param.aliases if alias == name), ())
+
+
+def decode(param: Param, name: str, value: str) -> str:
+    """An alias with codes answers the option's index: turn it into the option."""
+    codes = _codes(param, name)
+    if codes and value.isdigit() and int(value) < len(codes):
+        return codes[int(value)]
+    return value
