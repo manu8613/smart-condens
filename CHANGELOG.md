@@ -1,5 +1,10 @@
 # Cambios
 
+## [0.9.7] - 2026-12-21
+
+- Sondeo a medida: un mensaje solo se da por perdido si falla mientras los demás contestan (en los 3 minutos anteriores hubo alguna respuesta). Antes, una mala racha del enlace con el adaptador hacía abandonar mensajes que la caldera sí tiene (en una instalación real, `Flame` y `ModulationDesired` dejaron de pedirse hasta reiniciar).
+- Un mensaje dado por perdido se vuelve a intentar cada 30 minutos; si contesta, vuelve a su ritmo.
+
 ## [0.9.6] - 2026-12-16
 
 - Sondeo a medida: grupo nuevo «Bomba y potencia» (`WPPWMPower`, velocidad real de la bomba, d.15; `ModulationDesired`, modulación pedida al quemador), cada 30 s, saltando lo que ya refresca el regulador.

@@ -38,7 +38,7 @@ Solo con sondeo: `WaterPressure`, `Flame`, `Statenumber` (el S.xx de la pantalla
    - Si el regulador acaba de refrescar un mensaje, no se pregunta.
    - Una pregunta cada vez, al menos 5 s entre dos.
    - Freno: tras 3 preguntas seguidas sin respuesta se para 5 minutos, y el doble cada vez (hasta 30 min). Una respuesta lo suelta.
-   - Un mensaje que no contesta 5 veces seguidas se deja de pedir hasta reiniciar (la caldera no lo tiene).
+   - Un mensaje que no contesta 5 veces seguidas mientras los demás sí contestan se deja de pedir y se reintenta cada 30 minutos.
    - No pregunta mientras se leen los contadores semanales.
    - El sensor «Qué hace la caldera» traduce `Statenumber`: calefacción (S.1-S.8), agua caliente (S.10-S.17, S.20-S.24), bloqueada por el regulador (S.30, S.31, S.36, S.39-S.42) o en espera. Orientativo: los códigos cambian algo según el modelo.
 

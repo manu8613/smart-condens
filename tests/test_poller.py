@@ -116,17 +116,32 @@ async def test_waits_for_weekly_counters_and_when_off():
     assert await _run(p, 10_000.0, {}) == []
 
 
-async def test_gives_up_a_message_ebusd_does_not_offer():
+async def test_gives_up_a_message_only_while_others_answer():
+    """Misses count only with a healthy bus; a given-up message comes back later."""
     p = _poller()
-    p.misses["Flame"] = pl.GIVE_UP_AFTER
-    p.misses["Statenumber"] = pl.GIVE_UP_AFTER
-    asked = set()
     t = 10_000.0
-    for _ in range(4):
+    # bad link: nothing answers, nothing is given up (the brake handles it)
+    for name in ("Flame",) * 6:
+        p.record(name, False, t)
+    assert "Flame" not in p.given_up
+    # healthy bus: others answer, Flame never does
+    for _ in range(pl.GIVE_UP_AFTER):
+        p.record("Statenumber", True, t)
+        p.record("Flame", False, t)
+        t += 10
+    assert "Flame" in p.given_up
+    assert any(r["nota"] for r in p.table() if r["mensaje"] == "Flame")
+    asked = set()
+    for _ in range(6):
         asked |= set(await _run(p, t, {}))
         t += pl.GAP
-    assert "Flame" not in asked and "Statenumber" not in asked
-    assert any(r["nota"] for r in p.table() if r["mensaje"] == "Flame")
+    assert "Flame" not in asked
+    # half an hour later it is tried again, and an answer brings it back
+    t += pl.RETRY_GIVEN_UP
+    p.asked.clear()
+    p.manager.sniffer._summary = {n: {"seen": t} for n in pl.GROUP_OF if n != "Flame"}
+    assert await _run(p, t, {}) == ["Flame"]
+    assert "Flame" not in p.given_up
 
 
 def test_activity_codes():
