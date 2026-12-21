@@ -32,6 +32,9 @@ HOUSE_KEYS = {
     "safestop": "switch",
     "safestop_delay": "number",
     "safestop_status": "sensor",
+    "demand_watch": "switch",
+    "demand_minutes": "number",
+    "demand_status": "sensor",
     "sniffer_status": "sensor",
     "counters_status": "sensor",
     "read_counters": "button",
@@ -857,6 +860,32 @@ def build_panel(
     ]
     boiler.append(_section("Comunicación", "mdi:lan-connect", comms_cards))
     boiler.append(_section("Parada de seguridad", "mdi:shield-off", stop_cards))
+    demand_cards: list[dict[str, Any]] = [
+        _markdown(
+            "🔥 **Caldera calentando sin demanda.** Si el Tado sigue pidiendo calor "
+            "a la caldera (30 °C o más) y **ninguna estancia de Tado** está pidiendo "
+            "calor durante los minutos elegidos, se reinicia el receptor del Tado "
+            "(30 s sin corriente) para que mande una orden nueva. Pasa cuando una "
+            "válvula se queda sin conexión. Usa el enchufe del receptor de las "
+            "opciones; como mucho un reinicio por hora y 6 al día. No escribe en la "
+            "caldera."
+        ),
+        _markdown(f"**{_show(house['demand_status'])}**"),
+        _full(
+            {
+                "type": "entities",
+                "entities": [
+                    {"entity": house["demand_watch"], "name": "Activado"},
+                    {"entity": house["demand_minutes"], "name": "Esperar sin demanda (min)"},
+                ],
+            }
+        ),
+        _markdown(
+            f"{{% for l in state_attr('{house['demand_status']}',"
+            "'log') or [] %}- {{ l }}\n{% endfor %}"
+        ),
+    ]
+    boiler.append(_section("Caldera sin demanda", "mdi:fire-alert", demand_cards))
 
     sniff = house["sniffer_status"]
     sniffer_cards: list[dict[str, Any]] = [

@@ -267,6 +267,9 @@
       },
       "burner_power": {
         "name": "Burner power"
+      },
+      "demand_status": {
+        "name": "Heating without demand"
       }
     },
     "number": {
@@ -296,6 +299,9 @@
       },
       "poll_pump": {
         "name": "Polling: pump and power"
+      },
+      "demand_minutes": {
+        "name": "Minutes heating without demand"
       }
     },
     "select": {
@@ -380,6 +386,9 @@
       },
       "poller": {
         "name": "Polling on demand"
+      },
+      "demand_watch": {
+        "name": "Restart receiver when heating without demand"
       }
     }
   }

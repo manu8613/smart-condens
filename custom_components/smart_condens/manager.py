@@ -37,6 +37,7 @@ from .bridge import BridgeWatch
 from .comms import Comms
 from .counters import Counters
 from .curve import Curve
+from .demand import DemandWatch
 from .curve import sensor_fresh as curve_sensor_fresh
 from .offsets import Offsets
 from .poller import Poller
@@ -124,6 +125,7 @@ class Manager:
         self.sniffer = Sniffer(self)
         self.counters = Counters(self)
         self.poller = Poller(self)
+        self.demand = DemandWatch(self)
 
     # --- storage and listeners -------------------------------------------------
     async def async_load(self) -> None:
@@ -143,6 +145,7 @@ class Manager:
         self.sniffer.load(data.get("sniffer", {}))
         self.counters.load(data.get("counters", {}))
         self.poller.load(data.get("poller", {}))
+        self.demand.load(data.get("demand", {}))
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -158,6 +161,7 @@ class Manager:
             "sniffer": self.sniffer.as_dict(),
             "counters": self.counters.as_dict(),
             "poller": self.poller.as_dict(),
+            "demand": self.demand.as_dict(),
         }
 
     async def async_save(self) -> None:
@@ -205,6 +209,8 @@ class Manager:
         )
         self.poller.async_start()
         unload(self.poller.async_shutdown)
+        self.demand.async_start()
+        unload(self.demand.async_shutdown)
         unload(
             async_track_state_change_event(
                 self.hass, [e for e in watched if e], self._changed

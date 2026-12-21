@@ -267,6 +267,9 @@
       },
       "burner_power": {
         "name": "Potencia del quemador"
+      },
+      "demand_status": {
+        "name": "Caldera sin demanda"
       }
     },
     "number": {
@@ -296,6 +299,9 @@
       },
       "poll_pump": {
         "name": "Sondeo: bomba y potencia"
+      },
+      "demand_minutes": {
+        "name": "Minutos calentando sin demanda"
       }
     },
     "select": {
@@ -380,6 +386,9 @@
       },
       "poller": {
         "name": "Sondeo a medida"
+      },
+      "demand_watch": {
+        "name": "Reiniciar el receptor si calienta sin demanda"
       }
     }
   }

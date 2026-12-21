@@ -1,5 +1,10 @@
 # Cambios
 
+## [0.10.0] - 2026-12-21
+
+- **Caldera sin demanda** (`demand.py`, apagado por defecto): si el Tado sigue pidiendo calor a la caldera (≥ 30 °C en `SetMode`) y ninguna estancia de Tado pide calor durante los minutos elegidos (20 por defecto, 10-180), reinicia el receptor del Tado con el enchufe de las opciones (30 s sin corriente) para que mande una orden nueva. Solo cuenta los `climate` de la integración Tado (`tado`, `tado_ce`); una estancia sin datos (válvula sin conexión) no cuenta como «pide» y se nombra en el aviso. Como mucho un reinicio por hora (compartido con la parada de seguridad) y 6 al día; nunca mientras la parada tiene el receptor sin corriente. No escribe en la caldera. Interruptor, minutos, estado con registro y aviso en Home Assistant y por `notify`; sección nueva en «Ajustar caldera».
+- Visto en una instalación real: con una válvula sin conexión, el receptor pidió 45-75 °C durante unas 14 h en un fin de semana con todas las demás estancias en reposo; reiniciarlo lo resolvía.
+
 ## [0.9.8] - 2026-12-21
 
 - Comunicación Tado ↔ caldera, falsa alarma «El Tado no ha mandado ninguna orden»: el regulador repite la misma orden cada ~20 s, pero Home Assistant no registra un valor repetido. Ahora cuenta también cuándo se oyó `SetMode` en el bus (esnifador). En una instalación real la alarma saltaba durante horas con el Tado mandando su orden cada 22 s.

@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .boiler import PARAMS
+from .demand import MINUTES_MAX, MINUTES_MIN
 from .poller import GROUPS, Group
 from .entity import SmartCondensEntity
 from .manager import Manager, SmartCondensConfigEntry
@@ -26,6 +27,7 @@ async def async_setup_entry(
             NewFlowMaxNumber(manager),
             SafeFlowNumber(manager),
             SafeStopDelayNumber(manager),
+            DemandMinutesNumber(manager),
             *(PollIntervalNumber(manager, g) for g in GROUPS),
         ]
     )
@@ -141,3 +143,25 @@ class PollIntervalNumber(SmartCondensEntity, NumberEntity):
         self.manager.poller.set_interval(self.group.key, int(value))
         self.manager.async_notify()
         self.manager.async_schedule_save()
+
+
+class DemandMinutesNumber(SmartCondensEntity, NumberEntity):
+    """Minutes heating with no Tado room asking before restarting the receiver."""
+
+    _attr_native_min_value = MINUTES_MIN
+    _attr_native_max_value = MINUTES_MAX
+    _attr_native_step = 5
+    _attr_mode = NumberMode.BOX
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+
+    def __init__(self, manager: Manager) -> None:
+        super().__init__(manager, "demand_minutes")
+
+    @property
+    def native_value(self) -> float:
+        return float(self.manager.demand.minutes)
+
+    async def async_set_native_value(self, value: float) -> None:
+        self.manager.demand.minutes = int(value)
+        self.manager.async_schedule_save()
+        self.manager.async_notify()

@@ -60,6 +60,7 @@ async def async_unload_entry(
         entry.runtime_data.safestop.async_shutdown()
         entry.runtime_data.sniffer.async_shutdown()
         entry.runtime_data.poller.async_shutdown()
+        entry.runtime_data.demand.async_shutdown()
         await entry.runtime_data.async_save()
         async_remove_dashboard(hass, entry)
     return unloaded

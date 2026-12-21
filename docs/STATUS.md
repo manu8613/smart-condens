@@ -1,12 +1,12 @@
 # Estado
 
-**Versión:** 0.9.3, en `main` (sondeo a medida; `--pollinterval=3600`; bomba también como `PumpspeedDesired`; tope real de ida medido; bomba por código con `PumpspeedDesired`; marcadores de bomba y potencia; sin falsas alarmas de comunicación). Release publicada con la versión de `manifest.json`.
+**Versión:** 0.9.3, en `main` (sondeo a medida; `--pollinterval=3600`; bomba también como `PumpspeedDesired`; tope real de ida medido; bomba por código con `PumpspeedDesired`; marcadores de bomba y potencia; sin falsas alarmas de comunicación; vigilante «Caldera sin demanda»). Release publicada con la versión de `manifest.json`.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
 
 ## Comprobado
-- 178 pruebas automáticas; todas pasan con Home Assistant 2026.10.4 (Python 3.14). Con Home Assistant 2026.2.3 fallan las de integración que cargan el panel (`frontend.async_panel_exists` no existe ahí). La CI del repo las ejecuta todas.
+- 185 pruebas automáticas; todas pasan con Home Assistant 2026.10.4 (Python 3.14). Con Home Assistant 2026.2.3 fallan las de integración que cargan el panel (`frontend.async_panel_exists` no existe ahí). La CI del repo las ejecuta todas.
 - Sondeo a medida (0.9.0): pruebas de qué pide y cuándo, freno, contadores en curso, solo `get` con carga vacía (comprobado leyendo el código del módulo) y una lectura de principio a fin con MQTT y un ebusd simulado.
 - Diagnóstico real de una instalación (16/12/2026, 70 min de registro): con `--pollinterval=30` por Wi-Fi, 10 lecturas correctas y 117 fallidas, 122 «arbitration won in invalid state»; el regulador lee él solo cada 2-4 min la mayoría de datos (ver `docs/ebusd.md`).
 - Ajuste del desfase (`offsets.py`): Home Assistant 2026.11.3 de pruebas con una integración `tado` simulada y una válvula Zigbee por MQTT: detección, escritura, vuelta al original y reinicio.
@@ -17,6 +17,7 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Marcadores sin dato (0.4.1) comprobados en ese Home Assistant.
 
 ## Sin comprobar
+- «Caldera sin demanda» en la instalación real: que tras reiniciar el receptor el Tado mande 0 °C en unos minutos cuando una válvula está sin conexión (visto a mano 19-21/12).
 - Qué limita a 55 °C la caldera real con d.71 = 75 (lectura de ebusd sin confirmar en la propia caldera). `FlowSetPotmeter` da 49,25: no coincide, se muestra sin usar. `PumpspeedDesired` da 5 = 100 % (código del manual de instalación de su modelo, VMW ES 306/5-5); la velocidad real (`WPPWMPower`, d.15) marca 70 % en calefacción, sin explicar.
 - Escritura de `PumpspeedDesired` en una caldera real (códigos 0-5 según el manual; sin probar el `set`).
 - Sondeo a medida con una caldera real: cuántas preguntas se contestan por Wi-Fi, si `Statenumber` y `Flame` llegan en el formato esperado y si con `--pollinterval=3600` el bus queda limpio. Los códigos S.xx de «Qué hace la caldera» son orientativos.
