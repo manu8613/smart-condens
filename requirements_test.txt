@@ -1,1 +1,3 @@
 pytest-homeassistant-custom-component
+# habluetooth 10 quita recover_adapter, que el entorno de pruebas de HA 2026.10 todavía simula
+habluetooth<10

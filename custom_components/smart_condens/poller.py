@@ -63,6 +63,10 @@ FAILS_TO_BRAKE = 3  # unanswered in a row
 BRAKE_FIRST = 300  # seconds
 BRAKE_MAX = 1800
 GIVE_UP_AFTER = 5  # unanswered in a row for the same message: not offered by ebusd
+# A miss only counts against a message while others are being answered: a bad
+# link to the adapter must not make it give up messages the boiler does have.
+HEALTHY_WINDOW = 180
+RETRY_GIVEN_UP = 1800  # a given-up message is tried again every 30 min
 
 
 class Poller:
@@ -72,6 +76,8 @@ class Poller:
         self.intervals: dict[str, int] = {g.key: g.default for g in GROUPS}
         self.asked: dict[str, float] = {}
         self.misses: dict[str, int] = {}
+        self.given_up: dict[str, float] = {}
+        self.last_answer = 0.0
         self.history: deque[tuple[float, str, bool]] = deque(maxlen=2000)
         self.fails_in_row = 0
         self.brake_until = 0.0
@@ -121,7 +127,7 @@ class Poller:
         """The message most overdue, or None."""
         best, late = None, 0.0
         for name, g in GROUP_OF.items():
-            if self.misses.get(name, 0) >= GIVE_UP_AFTER:
+            if now - self.given_up.get(name, -RETRY_GIVEN_UP) < RETRY_GIVEN_UP:
                 continue
             every = self.intervals[g.key]
             fresh = max(self.seen(name), self.asked.get(name, 0.0))
@@ -190,10 +196,15 @@ class Poller:
         if answered:
             self.fails_in_row = 0
             self.misses[name] = 0
+            self.given_up.pop(name, None)
+            self.last_answer = now
             self.brake_seconds = BRAKE_FIRST
         else:
             self.fails_in_row += 1
-            self.misses[name] = self.misses.get(name, 0) + 1
+            if now - self.last_answer <= HEALTHY_WINDOW:
+                self.misses[name] = self.misses.get(name, 0) + 1
+            if self.misses.get(name, 0) >= GIVE_UP_AFTER:
+                self.given_up[name] = now
             if self.fails_in_row >= FAILS_TO_BRAKE:
                 self.brake_until = now + self.brake_seconds
                 _LOGGER.info(
@@ -267,8 +278,8 @@ class Poller:
                         "visto": _ago(now - seen) if seen else "nunca",
                         "por": "sondeo" if by_us else ("Tado/otros" if seen else "-"),
                         "valor": str(value)[:80],
-                        "nota": "ebusd no lo da"
-                        if self.misses.get(name, 0) >= GIVE_UP_AFTER
+                        "nota": "no contesta: reintento cada 30 min"
+                        if name in self.given_up
                         else "",
                     }
                 )
