@@ -155,3 +155,29 @@ def test_panel_has_the_comunication_section():
         view = next(v for v in panel["views"] if v["path"] == "caldera")
         titles = [s["cards"][0]["heading"] for s in view["sections"]]
         assert "Comunicación" in titles
+
+
+async def test_repeated_order_heard_on_the_bus_is_not_silence(hass):
+    """Home Assistant does not record a repeated order; the sniffer hears it."""
+    manager = _manager(hass)
+    watch = comms.Comms(manager)
+    manager.sniffer = SimpleNamespace(_summary={"SetMode": {"seen": time.time() - 20}})
+    assert watch._heard("SetMode") < 60
+    manager.sniffer = SimpleNamespace(_summary={})
+    assert watch._heard("SetMode") is None
+
+
+def test_display_setting_caps_what_is_expected():
+    """Asked 68.5 with d.71 at 75 and the display at 55: applying 55 is right."""
+    manager = SimpleNamespace(
+        boiler=SimpleNamespace(values={"flow_max": "75"}, hidden_limit=None),
+        flow_set=55.0,
+    )
+    watch = comms.Comms(manager)
+    assert watch._cap() == 55
+    assert not comms.mismatch(comms.Reading(68.5, 55, 20, watch._cap()))
+    manager.boiler.hidden_limit = 55.0
+    manager.flow_set = 70.0
+    assert watch._cap() == 55
+    manager.boiler = SimpleNamespace(values={"flow_max": None}, hidden_limit=None)
+    assert watch._cap() is None
