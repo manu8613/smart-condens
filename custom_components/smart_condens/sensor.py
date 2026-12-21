@@ -178,6 +178,15 @@ HOUSE: tuple[Description, ...] = (
         state_class=MEASUREMENT,
     ),
     Description(
+        key="demand_status",
+        value=lambda m: m.demand.status[:255],
+        extra=lambda m: {
+            "log": list(reversed(m.demand.log[-10:])),
+            "zones": {k: ("pide" if v else "en reposo" if v is False else "sin datos")
+                      for k, v in m.demand.last_zones.items()},
+        },
+    ),
+    Description(
         key="poll_status",
         value=lambda m: m.poller.status()[:255],
         extra=lambda m: {"table": m.poller.table()},
