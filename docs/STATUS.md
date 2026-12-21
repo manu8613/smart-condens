@@ -1,6 +1,6 @@
 # Estado
 
-**Versión:** 0.9.3, en `main` (sondeo a medida; `--pollinterval=3600`; bomba también como `PumpspeedDesired`; tope real de ida medido; bomba por código con `PumpspeedDesired`; marcadores de bomba y potencia; sin falsas alarmas de comunicación; vigilante «Caldera sin demanda»). Release publicada con la versión de `manifest.json`.
+**Versión:** 0.10.0, en `main` (sondeo a medida; `--pollinterval=3600`; tope real de ida medido; bomba por código con `PumpspeedDesired`; marcadores de bomba y potencia; sin falsas alarmas de comunicación; vigilante «Caldera sin demanda»). Release publicada con la versión de `manifest.json`.
 
 ## Publicar una versión
 Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al llegar a `main`, `release.yml` pasa las pruebas y crea la etiqueta y la release.
