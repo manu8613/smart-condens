@@ -1,5 +1,10 @@
 # Cambios
 
+## [0.9.8] - 2026-12-21
+
+- Comunicación Tado ↔ caldera, falsa alarma «El Tado no ha mandado ninguna orden»: el regulador repite la misma orden cada ~20 s, pero Home Assistant no registra un valor repetido. Ahora cuenta también cuándo se oyó `SetMode` en el bus (esnifador). En una instalación real la alarma saltaba durante horas con el Tado mandando su orden cada 22 s.
+- Falsa alarma «La caldera no aplica lo que pide el Tado»: lo esperado ya no es solo d.71; también cuenta el tope medido o, si no lo hay, la anotación «Ida fijada en la caldera» cuando es menor que d.71. Con el ajuste de la caldera en 55 °C, pedir 68,5 y aplicar 55 es lo correcto.
+
 ## [0.9.7] - 2026-12-21
 
 - Sondeo a medida: un mensaje solo se da por perdido si falla mientras los demás contestan (en los 3 minutos anteriores hubo alguna respuesta). Antes, una mala racha del enlace con el adaptador hacía abandonar mensajes que la caldera sí tiene (en una instalación real, `Flame` y `ModulationDesired` dejaron de pedirse hasta reiniciar).

@@ -136,9 +136,38 @@ class Comms:
         if order is not None and number(order) is not None:
             reported = getattr(order, "last_reported", None) or order.last_updated
             age = time.time() - reported.timestamp()
-        cap = self.manager.boiler.values.get("flow_max")
-        reading = Reading(number(order), number(used), age, float(cap) if cap else None)
+            # The Tado repeats the same order every ~20 s, but Home Assistant does
+            # not record a repeated value: the bus says when it was last heard.
+            heard = self._heard("SetMode")
+            if heard is not None:
+                age = min(age, heard)
+        reading = Reading(number(order), number(used), age, self._cap())
         return reading, bool(asked and applied)
+
+    def _heard(self, name: str) -> float | None:
+        """Seconds since ebusd last published this message, if it has."""
+        sniffer = getattr(self.manager, "sniffer", None)
+        item = getattr(sniffer, "_summary", {}).get(name) if sniffer else None
+        return time.time() - float(item["seen"]) if item else None
+
+    def _cap(self) -> float | None:
+        """Highest flow the boiler will apply: d.71 and its own heating setting.
+
+        The setting on the boiler's display (55 °C in a real installation) caps
+        the order too; it is the note «Ida fijada en la caldera».
+        """
+        caps = []
+        flow_max = self.manager.boiler.values.get("flow_max")
+        if flow_max:
+            caps.append(float(flow_max))
+        hidden = getattr(self.manager.boiler, "hidden_limit", None)
+        if hidden is not None:
+            caps.append(float(hidden))
+        else:
+            note = getattr(self.manager, "flow_set", None)
+            if flow_max and isinstance(note, (int, float)) and note < float(flow_max):
+                caps.append(float(note))
+        return min(caps) if caps else None
 
     # -- checking ------------------------------------------------------------
     async def async_check(self) -> None:
