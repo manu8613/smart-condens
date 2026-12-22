@@ -1,5 +1,10 @@
 # Cambios
 
+## [0.10.1] - 2026-12-22
+
+- **Enchufe del receptor lento**: los enchufes Zigbee o Tuya cambian de estado en Home Assistant un momento después de la orden. Se comprobaba al instante, así que el reinicio se daba por fallido y **el receptor se quedaba sin corriente** (visto en una instalación real: 20 min apagado hasta el siguiente intento, y otro apagado de 7 min por la noche). Ahora se espera hasta 15 s a que el enchufe confirme.
+- Un reinicio del receptor siempre termina dándole corriente, aunque el enchufe no confirme el apagado, y cuenta para el límite de uno por hora. Afecta al vigilante «Caldera sin demanda», al botón de reinicio y a la parada de seguridad.
+
 ## [0.10.0] - 2026-12-21
 
 - **Caldera sin demanda** (`demand.py`, apagado por defecto): si el Tado sigue pidiendo calor a la caldera (≥ 30 °C en `SetMode`) y ninguna estancia de Tado pide calor durante los minutos elegidos (20 por defecto, 10-180), reinicia el receptor del Tado con el enchufe de las opciones (30 s sin corriente) para que mande una orden nueva. Solo cuenta los `climate` de la integración Tado (`tado`, `tado_ce`); una estancia sin datos (válvula sin conexión) no cuenta como «pide» y se nombra en el aviso. Como mucho un reinicio por hora (compartido con la parada de seguridad) y 6 al día; nunca mientras la parada tiene el receptor sin corriente. No escribe en la caldera. Interruptor, minutos, estado con registro y aviso en Home Assistant y por `notify`; sección nueva en «Ajustar caldera».
