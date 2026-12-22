@@ -483,3 +483,42 @@ async def test_without_burner_entity_says_no_data(hass):
     stop._down_since = time.time() - 16 * 60
     await stop.async_check()
     assert stop.burner == "sin dato"
+
+
+def _slow_plug(hass, monkeypatch, delay=1.0):
+    """A plug that reports its new state a moment after the order, like Zigbee."""
+    monkeypatch.setattr(s, "CYCLE_OFF_SECONDS", 0)
+    manager, stop = _stop(hass)
+    manager.cfg[c.CONF_RECEIVER_PLUG] = PLUG
+    calls: list[str] = []
+    stop.pending = []
+
+    async def turn(call):
+        on = call.service == "turn_on"
+        calls.append("on" if on else "off")
+        stop.pending.append(
+            hass.loop.call_later(delay, hass.states.async_set, PLUG, "on" if on else "off")
+        )
+
+    hass.services.async_register("switch", "turn_on", turn)
+    hass.services.async_register("switch", "turn_off", turn)
+    hass.states.async_set(PLUG, "on")
+    return stop, calls
+
+
+async def test_slow_plug_restart_is_confirmed(hass, monkeypatch):
+    stop, calls = _slow_plug(hass, monkeypatch)
+    assert await stop._cycle("prueba") is True
+    assert calls == ["off", "on"]
+    assert hass.states.get(PLUG).state == "on"
+
+
+async def test_plug_that_never_reports_still_gets_power_back(hass, monkeypatch):
+    monkeypatch.setattr(s, "POWER_CONFIRM_SECONDS", 1)
+    stop, calls = _slow_plug(hass, monkeypatch, delay=5.0)
+    before = time.time()
+    assert await stop._cycle("prueba") is False
+    assert calls[-1] == "on"  # never left without power
+    assert stop._cycle_at >= before  # and it counts for the hourly limit
+    for handle in stop.pending:
+        handle.cancel()

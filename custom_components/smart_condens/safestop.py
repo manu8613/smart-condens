@@ -68,6 +68,9 @@ STOP_STATUS = {
 CYCLE_OFF_SECONDS = 30  # power cut when restarting the receiver
 RECONNECT_WAIT = 10 * 60  # after giving power back, wait this long for it
 CYCLE_GAP = 3600  # at most one automatic restart per hour
+# Zigbee and Tuya plugs report their new state a moment after the order: wait
+# this long for it before saying the plug did not change.
+POWER_CONFIRM_SECONDS = 15
 RETRY_POWER_SECONDS = 3600  # while cut, give it power again this often
 # Real check: the heating burner. SetMode is passive, so reading it back from
 # ebusd only gives the last value seen on the bus (possibly our own write).
@@ -228,8 +231,14 @@ class SafeStop:
         except HomeAssistantError as err:
             self._add_log(f"El enchufe del receptor no responde: {err}")
             return False
+        wanted = "on" if on else "off"
         state = hass.states.get(plug)
-        done = state is not None and state.state == ("on" if on else "off")
+        for _ in range(POWER_CONFIRM_SECONDS * 2):
+            if state is not None and state.state == wanted:
+                break
+            await asyncio.sleep(0.5)
+            state = hass.states.get(plug)
+        done = state is not None and state.state == wanted
         if not done:
             self._add_log(
                 "El enchufe del receptor no ha cambiado "
@@ -238,17 +247,27 @@ class SafeStop:
         return done
 
     async def _cycle(self, why: str) -> bool:
-        """Restart the receiver: power off, wait, power on."""
-        if not await self._power(False):
-            return False
-        await asyncio.sleep(CYCLE_OFF_SECONDS)
-        ok = await self._power(True)
+        """Restart the receiver: power off, wait, power on.
+
+        Whatever the plug says, the receiver always gets its power back at the
+        end, and the restart counts for the one-an-hour limit: a plug that did
+        turn off without telling us must never leave the Tado without power.
+        """
+        off = await self._power(False)
         self._cycle_at = time.time()
-        self._add_log(
-            f"{why}: receptor reiniciado ({CYCLE_OFF_SECONDS} s sin corriente)"
-        )
+        if off:
+            await asyncio.sleep(CYCLE_OFF_SECONDS)
+        ok = await self._power(True)
+        if off and ok:
+            self._add_log(
+                f"{why}: receptor reiniciado ({CYCLE_OFF_SECONDS} s sin corriente)"
+            )
+        elif ok:
+            self._add_log(f"{why}: el enchufe no confirmó el apagado; receptor encendido")
+        else:
+            self._add_log(f"{why}: no se ha podido confirmar el encendido del receptor")
         self.manager.async_schedule_save()
-        return ok
+        return off and ok
 
     async def _cut_and_stop(self, why: str) -> None:
         """Leave the receiver without power, so nobody overwrites the stop."""
