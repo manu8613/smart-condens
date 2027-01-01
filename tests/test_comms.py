@@ -181,3 +181,6 @@ def test_display_setting_caps_what_is_expected():
     assert watch._cap() == 55
     manager.boiler = SimpleNamespace(values={"flow_max": None}, hidden_limit=None)
     assert watch._cap() is None
+    # d.71 not read since the restart, but the limit was measured on the bus
+    manager.boiler.measured = 52.0
+    assert watch._cap() == 52

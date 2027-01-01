@@ -42,6 +42,12 @@ CHECK_SECONDS = 60
 GAP = 3600  # same as the safety stop: one automatic restart an hour
 TADO = ("tado", "tado_ce")
 NOTIFICATION = "smart_condens_demand"
+# The Tado repeats its order every ~20 s: an older one says nothing about now.
+ORDER_MAX_AGE = 300
+# Home Assistant asks the Tado cloud every 5 to 30 minutes, so a room that has just
+# asked for heat still shows as idle. Only rooms read this long after the boiler was
+# asked for heat can prove that nobody wants it.
+ROOMS_AFTER = 60
 
 
 def heating(state: Any) -> bool | None:
@@ -144,6 +150,20 @@ class DemandWatch:
         zones = {eid: heating(hass.states.get(eid)) for eid in self.tado_climates()}
         return requested, zones
 
+    def order_age(self) -> float | None:
+        """Seconds since the bus last carried the Tado's order, if known."""
+        comms = getattr(self.manager, "comms", None)
+        return comms._heard("SetMode") if comms is not None else None
+
+    def rooms_read(self, zones: dict[str, bool | None]) -> float:
+        """When Home Assistant last got news from the Tado rooms (timestamp)."""
+        times = [0.0]
+        for eid, value in zones.items():
+            state = self.manager.hass.states.get(eid)
+            if value is not None and state is not None:
+                times.append(state.last_reported.timestamp())
+        return max(times)
+
     def _names(self, eids: list[str]) -> str:
         hass = self.manager.hass
         names = []
@@ -167,6 +187,13 @@ class DemandWatch:
         requested, zones = self.read()
         self.last_zones = zones
         bad, why = judge(requested, zones)
+        age = self.order_age()
+        if bad and age is not None and age > ORDER_MAX_AGE:
+            bad = False
+            why = (
+                f"Sin órdenes del Tado en el bus desde hace {age / 60:.0f} min: "
+                "no se puede saber qué pide"
+            )
         if not bad:
             self._since = None
             self.status = why
@@ -179,6 +206,10 @@ class DemandWatch:
         if offline:
             self.status += f" · sin datos: {self._names(offline)}"
         if waited < self.minutes:
+            self.manager.async_notify()
+            return
+        if self.rooms_read(zones) < self._since + ROOMS_AFTER:
+            self.status += " · esperando a que el Tado actualice las estancias"
             self.manager.async_notify()
             return
         today = [t for t in self.restarts if now - t < 86400]

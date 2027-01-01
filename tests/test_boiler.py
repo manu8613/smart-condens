@@ -203,6 +203,29 @@ async def test_unrecognised_answer_is_shown(hass, ebusd, hass_admin_user):
     assert "PumpspeedDesired = 9" in manager.boiler.status
 
 
+def _age_candidate(manager):
+    applied, since = manager.boiler._candidate
+    manager.boiler._candidate = (applied, since - 91)
+
+
+async def test_ramp_is_not_a_limit(hass, ebusd):
+    """Going up, the boiler is one message behind: that must not touch the note."""
+    manager = await _setup(hass, make_entry())
+    manager.flow_set = 52
+    for asked, applied in ((36, 30.5), (42, 35.5), (47, 42), (52, 47)):
+        manager.sniffer._last["SetMode"] = {"flowtempdesired": str(asked)}
+        manager.sniffer._last["FlowTempDesired"] = {"value": str(applied)}
+        manager.boiler.check_limit()
+        if manager.boiler._candidate:
+            manager.boiler._candidate = (
+                manager.boiler._candidate[0], manager.boiler._candidate[1] - 25
+            )
+    assert manager.boiler.measured is None and manager.flow_set == 52
+    # a silent bus is not compared at all
+    manager.sniffer._summary["FlowTempDesired"] = {"seen": 1.0}
+    assert manager._flow_orders() == (None, None)
+
+
 async def test_measured_limit_below_d71(hass, ebusd, hass_admin_user):
     """The boiler applies 55 while asked 75 with d.71 at 75: another limit, measured."""
     ebusd.registers["FlowsetHcMax"] = "75"
@@ -212,6 +235,9 @@ async def test_measured_limit_below_d71(hass, ebusd, hass_admin_user):
     manager.flow_set = 55
     manager.sniffer._last["SetMode"] = {"hcmode": "auto", "flowtempdesired": "75.0"}
     manager.sniffer._last["FlowTempDesired"] = {"value": "55.00"}
+    await _press(hass, entry, "read_boiler", hass_admin_user)
+    assert manager.boiler.measured is None  # seen once: not a limit yet
+    _age_candidate(manager)
     await _press(hass, entry, "read_boiler", hass_admin_user)
     assert manager.boiler.knob == 49.25  # shown, never used
     assert manager.boiler.measured == 55

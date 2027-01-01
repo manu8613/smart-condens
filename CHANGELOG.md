@@ -1,5 +1,11 @@
 # Cambios
 
+## [0.10.2] - 2027-01-01
+
+- **«Caldera sin demanda» ya no decide con datos viejos.** Home Assistant puede tardar entre 5 y 30 minutos en preguntar a la nube de Tado: una estancia que acaba de pedir calor sigue saliendo «en reposo» y el receptor se podía reiniciar con demanda real. Ahora hace falta una lectura de las estancias posterior al inicio de la petición; mientras no llega, el estado dice que está esperando. Tampoco actúa si el bus lleva más de 5 minutos sin una orden del Tado.
+- **Tope real de ida**: mientras la consigna sube, la caldera va siempre un mensaje por detrás y ese valor de paso (30-47 °C) se tomaba por un tope y se escribía en «Ida fijada en la caldera». Ahora el valor tiene que mantenerse 90 s, y no se compara nada si el bus está callado.
+- **«La caldera no aplica lo que pide el Tado»** ya no salta en falso cuando d.71 no se ha leído desde el último reinicio: basta con el tope medido en el bus.
+
 ## [0.10.1] - 2026-12-22
 
 - **Enchufe del receptor lento**: los enchufes Zigbee o Tuya cambian de estado en Home Assistant un momento después de la orden. Se comprobaba al instante, así que el reinicio se daba por fallido y **el receptor se quedaba sin corriente** (visto en una instalación real: 20 min apagado hasta el siguiente intento, y otro apagado de 7 min por la noche). Ahora se espera hasta 15 s a que el enchufe confirme.

@@ -161,6 +161,10 @@ class Comms:
         if flow_max:
             caps.append(float(flow_max))
         hidden = getattr(self.manager.boiler, "hidden_limit", None)
+        if hidden is None and not flow_max:
+            # d.71 is only known after «Leer de la caldera»: what has been measured
+            # on the bus is enough.
+            hidden = getattr(self.manager.boiler, "measured", None)
         if hidden is not None:
             caps.append(float(hidden))
         else:
