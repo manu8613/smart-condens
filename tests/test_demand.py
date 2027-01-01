@@ -73,7 +73,7 @@ def test_judge():
 
 
 async def test_restarts_after_the_minutes_and_says_who_is_offline(hass):
-    zones = {"climate.salon": "idle", "climate.mario": None}
+    zones = {"climate.salon": "idle", "climate.cuarto": None}
     watch, manager = _watch(hass, zones)
     t = 100_000.0
     await watch.async_check(t)
@@ -84,11 +84,11 @@ async def test_restarts_after_the_minutes_and_says_who_is_offline(hass):
     await watch.async_check(t + watch.minutes * 60)
     assert manager.safestop.cycles == ["Caldera calentando sin demanda"]
     assert watch.restarts == [t + watch.minutes * 60]
-    assert "climate.mario" in manager.sent[0] or "mario" in manager.sent[0].lower()
+    assert "climate.cuarto" in manager.sent[0] or "cuarto" in manager.sent[0].lower()
 
 
 async def test_no_restart_while_a_room_asks_or_tado_asks_nothing(hass):
-    watch, manager = _watch(hass, {"climate.salon": "heating", "climate.mario": "idle"})
+    watch, manager = _watch(hass, {"climate.salon": "heating", "climate.cuarto": "idle"})
     for i in range(40):
         await watch.async_check(100_000.0 + i * 60)
     assert manager.safestop.cycles == []
@@ -154,3 +154,30 @@ async def test_entities_exist(hass, ebusd):
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.runtime_data.demand.enabled and entry.runtime_data.demand.minutes == 30
+
+
+async def test_waits_for_rooms_read_after_the_order(hass):
+    """HA may take 30 min to learn that a room asked: old idles prove nothing."""
+    watch, manager = _watch(hass, {"climate.salon": "idle"})
+    read = hass.states.get("climate.salon").last_reported.timestamp()
+    await watch.async_check(read + 120)  # the order starts after the last reading
+    await watch.async_check(read + 120 + 25 * 60)
+    assert manager.safestop.cycles == []
+    assert "actualice las estancias" in watch.status
+    watch.rooms_read = lambda zones: read + 120 + 26 * 60  # new data, still idle
+    await watch.async_check(read + 120 + 27 * 60)
+    assert len(manager.safestop.cycles) == 1
+
+
+async def test_old_order_is_not_judged(hass):
+    watch, manager = _watch(hass, {"climate.salon": "idle"})
+    watch.order_age = lambda: 1800.0
+    await watch.async_check(100_000.0)
+    await watch.async_check(100_000.0 + 3600)
+    assert manager.safestop.cycles == []
+    assert "Sin órdenes del Tado" in watch.status
+
+
+async def test_offline_room_does_not_count_as_read(hass):
+    watch, _ = _watch(hass, {"climate.cuarto": None})
+    assert watch.rooms_read({"climate.cuarto": None}) == 0.0

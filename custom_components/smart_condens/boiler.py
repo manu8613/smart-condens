@@ -26,6 +26,7 @@ KNOB = "FlowSetPotmeter"
 KNOB_RANGE = (20.0, 90.0)
 
 LIMIT_GAP = 1.0  # °C the controller must ask above what is applied
+LIMIT_HOLD = 90  # s the applied value must stay put to be a limit
 
 PENDING_SECONDS = 120
 MIN_SECONDS_BETWEEN_WRITES = 60
@@ -165,6 +166,7 @@ class Boiler:
         # (requested by the controller, applied by the boiler), from the bus
         self.measure: Callable[[], tuple[float | None, float | None]] | None = None
         self.measured: float | None = None
+        self._candidate: tuple[float, float] | None = None  # (applied, since)
         # Called with the measured flow limit whenever it may have changed.
         self.on_limit: Callable[[float], None] | None = None
         self.status = "Sin leer"
@@ -247,13 +249,23 @@ class Boiler:
             return
         requested, applied = self.measure()
         if requested is None or applied is None or applied < KNOB_RANGE[0]:
+            self._candidate = None
             return
         if requested - applied >= LIMIT_GAP:
+            # While the order goes up, the boiler is always one message behind:
+            # only a value that stays is a limit.
+            now = time.time()
+            if self._candidate is None or abs(self._candidate[0] - applied) >= 0.5:
+                self._candidate = (applied, now)
+            if now - self._candidate[1] < LIMIT_HOLD:
+                return
             if self.measured is None or abs(self.measured - applied) >= 0.5:
                 self.measured = applied
                 if self.on_limit is not None:
                     self.on_limit(applied)
-        elif self.measured is not None and applied > self.measured + 0.5:
+            return
+        self._candidate = None
+        if self.measured is not None and applied > self.measured + 0.5:
             self.measured = None  # the boiler went above it: no longer a limit
 
     @property

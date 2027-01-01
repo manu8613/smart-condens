@@ -48,6 +48,9 @@ _LOGGER = logging.getLogger(__name__)
 
 type SmartCondensConfigEntry = ConfigEntry[Manager]
 
+# The Tado repeats its messages every ~20 s; older ones cannot be compared.
+FLOW_ORDER_MAX_AGE = 90
+
 EXTERNAL_SERIES = {
     "cost": ("Coste diario de gas", "EUR"),
     "diff": ("Gas: más (+) o menos (−) que antes", "EUR"),
@@ -367,6 +370,10 @@ class Manager:
 
     def _flow_orders(self) -> tuple[float | None, float | None]:
         """(flow asked by the controller, flow the boiler applies), from the bus."""
+        for name in ("SetMode", "FlowTempDesired"):
+            heard = self.comms._heard(name)
+            if heard is not None and heard > FLOW_ORDER_MAX_AGE:
+                return None, None  # the bus is silent: nothing to compare
 
         def first(name: str, field: str | None = None) -> float | None:
             values = self.sniffer._last.get(name) or {}
