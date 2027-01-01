@@ -17,7 +17,7 @@ Subir `version` en `manifest.json` y añadir su apartado en `CHANGELOG.md`. Al l
 - Marcadores sin dato (0.4.1) comprobados en ese Home Assistant.
 
 ## Sin comprobar
-- «Caldera sin demanda» probado en la instalación real el 22/12: tras reiniciar el receptor el Tado pasó a 0 °C en 2 min y la llama se apagó. El fallo del enchufe lento (0.10.0) queda corregido en 0.10.1; comprobado: 11 reinicios seguidos confirmados entre el 24/12 y el 01/01.
+- «Caldera sin demanda» probado en la instalación real el 22/12: tras reiniciar el receptor el Tado pasó a 0 °C en 2 min y la llama se apagó. El fallo del enchufe lento (0.10.0) queda corregido en 0.10.1; comprobado: 13 reinicios seguidos confirmados entre el 24/12 y el 01/01.
 - 0.10.2 (espera a datos nuevos de las estancias; tope medido solo si se mantiene 90 s): sin comprobar en la instalación real.
 - Qué limita a 55 °C la caldera real con d.71 = 75 (lectura de ebusd sin confirmar en la propia caldera). `FlowSetPotmeter` da 49,25: no coincide, se muestra sin usar. `PumpspeedDesired` da 5 = 100 % (código del manual de instalación de su modelo, VMW ES 306/5-5); la velocidad real (`WPPWMPower`, d.15) marca 70 % en calefacción, sin explicar.
 - Escritura de `PumpspeedDesired` en una caldera real (códigos 0-5 según el manual; sin probar el `set`).
